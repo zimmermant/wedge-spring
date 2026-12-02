@@ -1,0 +1,89 @@
+# Lab notebook: When does B slip? (wedge and spring)
+
+## 2026-12-02 (build)
+
+**Summary:** Built the page on branch `build` in the worktree `../../.worktrees/wedge-spring-build`, following the plan (6 tasks, executed inline).
+- Physics, view, presets and prediction row.
+- Scene.
+- Free-body diagrams with friction slots.
+- The page wiring and Push.
+- The browser harness.
+- The mutation audit.
+- README.
+
+Output: `dist/wedge_spring.html`, 48 KB, self-contained.
+
+**Verification:**
+- `node --test test/*.test.js`: 128 pass.
+- Browser harness at 800 × 750 and 1280 × 720:
+  - 74 states each, 0 violations
+  - sensitivity flagged
+  - budget ok
+  - both query probes clean
+- Mutation audit (`--coverage --strict`): 122 of 122 caught, 128 of 128 tests reached.
+
+**Decisions (mine, in the ledger as rulings):**
+- **Reset** returns to the frame the page loaded with.
+- **Free-body diagrams:**
+  - W pushes down on each body's top.
+  - The normals sit apart from the friction slots.
+  - The ✓ and ✗ marks are paths.
+- **Label placer:** it now treats every arrow as its bounding rectangle, the way the harness measures it, and keeps clear of the "block B" and "wedge A" titles.
+- **The "30°" label** sits under the reference line, at the arc's foot. Inside the angle it would sit in P's rectangle, and the scene ends at x 432. Todd may prefer it inside the angle.
+- **Code removed** because no input reaches it: withUnit's unused `join` parameter, and the fixed-label reserve.
+
+**Problems:**
+- The first harness run flagged the F_s, f_AB and "30°" labels inside their arrows' rectangles, then W_A on the "wedge A" title. Fixed in the placer, test first.
+- The first audit missed 6 rows and left 41 tests unreached. Fixed with new rows, two new unit-rule tests, and the equivalent rows dropped.
+
+**Sources:**
+- Spec: `docs/superpowers/specs/2026-12-02-wedge-spring-design.md` (local only)
+- Plan: `docs/superpowers/plans/2026-12-02-wedge-spring.md` (local only)
+- README: `README.md`
+- Model app: `../wedge_fbd`
+
+**Final review (fresh Opus reviewer):** verdict "with fixes"; 0 Critical, 1 Important, 6 Minor. Physics checked by hand, and every Review Focus item held in a real browser.
+- **Fixed (Important):** keyboard focus fell to the page after Check, Try again and Push.
+  - Check now hands focus to Try again, and Try again to the first ring.
+  - Push stays focusable while moving: it is `aria-disabled`, styled as disabled.
+- **Fixed (re-graded from Minor):** ring clicks during a push were lost, because each frame replaced the rings. Push frames now redraw only the scene.
+- **After the fixes:**
+  - Suite: 134 of 134 pass.
+  - Audit: 129 of 129 caught, 134 of 134 tests reached.
+  - Harness: 0 violations at both sizes.
+- **Deferred minors, for Todd:**
+  - "30°" sits under its line.
+  - The f_BA and f_AB labels stack between the diagrams after Check.
+  - The ✓/✗ marks don't name their force for screen readers.
+  - Leftover wedge_fbd CSS and comments.
+  - README citations lack links.
+
+**Next:**
+- Merged `build` into `main` (fast-forward) on Todd's go-ahead, 2026-12-02. The merged tree passes 134 of 134 tests; the worktree and branch are removed.
+- Preview: the `friction-sims` server (port 8771) serves `apps/`, so the page is at `/wedge_spring/dist/wedge_spring.html`.
+- Publish only on Todd's go-ahead.
+
+## 2026-12-02 (design)
+
+**Summary:** New PHYS 291 Statics simulation for Todd's wedge-and-spring problem: wedge A against a spring (k = 800 lb/ft), block B on A's 5-12-13 face, P down-left at 30°, W = 490 lb each, μ′ₛ = 0.50 (A–B), μₛ = 0.20 (floor). The problem asks for P at impending slip and the spring's compression.
+
+**Decisions (Todd):**
+- Predict-and-check like `../wedge_fbd`: click the end of each "?" for f_BA, f_AB, f_AC; Check grades.
+- Nothing variable (fixed textbook values).
+- Extended free-body diagrams only (no Point diagram); no worked calculation.
+- Title "When does B slip?"
+- Approved the working prototype.
+
+**Decisions (mine):** copy `../wedge_fbd` and rework; spring force named F_s; the textbook's assumption (A slides, so f_AC = μₛN_AC) recorded in the spec and README only.
+
+**Physics check:** P ≈ 1976.36 lb, N_BA ≈ 2022.77 lb, f_BA ≈ 1011.38 lb, N_AC ≈ 1968.18 lb, f_AC ≈ 393.64 lb, F_s ≈ 1317.94 lb, x ≈ 1.647 ft. A alone balances.
+
+**Problems:** the first mockup misread the figure (taken from the summary, not the image); fixed by reading the image itself. Point-diagram labels were crowded (moot: dropped).
+
+**Sources:**
+- Spec: `docs/superpowers/specs/2026-12-02-wedge-spring-design.md` (local only)
+- Prototype: `docs/superpowers/specs/mockups/wedge-spring-working-mockup.html`
+- Figure: `docs/superpowers/specs/mockups/files/wedge_spring_fig.png`
+- Model app: `../wedge_fbd`
+
+**Next:** builder check on the spec, Todd's review, implementation plan, build.

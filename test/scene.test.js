@@ -1,0 +1,201 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { stubElement, installSvgDocument } from './stub-dom.js';
+import { createScene, sceneShifts, pushPhase, PUSH_TOTAL_MS, SCENE } from '../src/scene.js';
+import { VIEW_DEFAULTS } from '../src/view.js';
+import { NBSP } from '../src/format.js';
+
+installSvgDocument();
+
+// The scene, x 0-432 of the 740 x 345 figure: wall, spring, wedge A on floor C, block B on A's 5-12-13 face, P at B's
+// top-right corner, the spring's compression x under the floor, and the motion arrows of the chosen frame.
+const near = (a, b, msg, tol = 1e-6) => assert.ok(Math.abs(a - b) < tol, `${msg}: ${a} vs ${b}`);
+const cls = (n) => (n.attrs.class || '').split(/\s+/);
+const walk = (n, out = []) => { out.push(n); n.children.forEach(c => walk(c, out)); return out; };
+function draw(view = VIEW_DEFAULTS, u = 0) {
+  const svg = stubElement('svg');
+  createScene(svg).render(view, u);
+  return { svg, all: walk(svg), texts: svg.children.filter(n => n.tag === 'text') };
+}
+const pts = (s) => s.trim().split(/\s+/).map(p => p.split(',').map(Number));
+const byClass = (all, c) => all.find(n => cls(n).includes(c));
+const FRAMES = ['ground', 'wedge'], US = [0, 0.5, 1];
+const view = (frame, checked = false) => ({ ...VIEW_DEFAULTS, frame, checked });
+
+test('B\'s bottom lies on A\'s face (both lower corners on the line through A\'s top edge), in every frame and phase', () => {
+  for (const f of FRAMES) for (const u of US) {
+    const { all } = draw(view(f), u);
+    const A = pts(byClass(all, 'block-A').attrs.points), B = pts(byClass(all, 'block-B').attrs.points);
+    const [p, q] = [A[1], A[2]];                       // A's top edge: top-left, then the low right end
+    const onLine = ([x, y]) => (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]);
+    near(onLine(B[2]) / 13, 0, `B low corner ${f} ${u}`, 0.05); near(onLine(B[3]) / 13, 0, `B high corner ${f} ${u}`, 0.05);
+    near((q[1] - p[1]) / (q[0] - p[0]), 5 / 12, 'slope 5/12');
+  }
+});
+
+test('B never touches the floor', () => {
+  for (const f of FRAMES) for (const u of US) {
+    const B = pts(byClass(draw(view(f), u).all, 'block-B').attrs.points);
+    assert.ok(Math.max(...B.map(p => p[1])) < SCENE.floor, `${f} ${u}`);
+  }
+});
+
+test('the spring spans the wall face to A\'s left face, in every frame and phase', () => {
+  for (const f of FRAMES) for (const u of US) {
+    const { all } = draw(view(f), u), sh = sceneShifts(f, u);
+    const nums = byClass(all, 'spring').attrs.d.match(/-?\d+(\.\d+)?/g).map(Number);
+    const xs = nums.filter((_, i) => i % 2 === 0);
+    near(xs[0], SCENE.wallX + sh.wall, `starts at the wall ${f} ${u}`, 0.01);
+    near(xs[xs.length - 1], SCENE.A[0][0] + sh.A, `ends at A ${f} ${u}`, 0.01);
+  }
+});
+
+// the end points of an absolute svg path (M, L, H, V, A)
+function pathPoints(d) {
+  const tok = d.match(/[MLHVA]|-?\d+(?:\.\d+)?/g), out = [];
+  let cmd = 'M', x = 0, y = 0;
+  for (let i = 0; i < tok.length;) {
+    if (/[MLHVA]/.test(tok[i])) { cmd = tok[i++]; continue; }
+    if (cmd === 'H') x = Number(tok[i++]);
+    else if (cmd === 'V') y = Number(tok[i++]);
+    else if (cmd === 'A') { i += 5; x = Number(tok[i++]); y = Number(tok[i++]); }
+    else { x = Number(tok[i++]); y = Number(tok[i++]); }
+    out.push([x, y]);
+  }
+  return out;
+}
+const inClipOk = (n) => { for (let p = n; p; p = p.parent) if (cls(p).includes('clip-ok')) return true; return false; };
+
+// every drawn coordinate, texts by an estimated box (0.55 em per character)
+function extent(all) {
+  const xs = [], ys = [];
+  for (const n of all) {
+    const a = n.attrs;
+    if (n.tag === 'text') {
+      const w = 0.55 * Number(a['font-size']) * n.textContent.length, x = Number(a.x);
+      const x0 = a['text-anchor'] === 'middle' ? x - w / 2 : a['text-anchor'] === 'end' ? x - w : x;
+      xs.push(x0, x0 + w); ys.push(Number(a.y) - Number(a['font-size']), Number(a.y) + 4);
+      continue;
+    }
+    if (a.points) for (const [x, y] of pts(a.points)) { xs.push(x); ys.push(y); }
+    for (const [k, arr] of [['x1', xs], ['x2', xs], ['cx', xs], ['y1', ys], ['y2', ys], ['cy', ys]]) if (a[k] !== undefined) arr.push(Number(a[k]));
+    if (a.d) pathPoints(a.d).forEach(([x, y]) => { xs.push(x); ys.push(y); });
+  }
+  return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+}
+
+test('inside the scene: x 0-432, y 0-345, in every frame and phase, before and after Check', () => {
+  for (const f of FRAMES) for (const u of US) for (const c of [false, true]) {
+    const e = extent(draw(view(f, c), u).all.filter(n => !inClipOk(n)));
+    assert.ok(e.x0 >= 0 && e.x1 <= 432 && e.y0 >= 0 && e.y1 <= 345, `${f} ${u} ${c}: ${JSON.stringify(e)}`);
+  }
+});
+
+test('texts are top-level class t and at least 16 units; other top-level elements are g, bg, vb or defs', () => {
+  for (const f of FRAMES) {
+    const { svg, texts } = draw(view(f));
+    assert.ok(texts.length >= 10);
+    for (const t of texts) { assert.ok(cls(t).includes('t'), t.textContent); assert.ok(Number(t.attrs['font-size']) >= 16, t.textContent); }
+    for (const n of svg.children.filter(c => c.tag !== 'text' && c.tag !== 'defs')) {
+      assert.ok(['g', 'bg', 'vb'].some(k => cls(n).includes(k)), `${n.tag} ${n.attrs.class}`);
+    }
+    assert.equal(walk(svg).filter(n => n.tag === 'text' && n.parent !== svg).length, 0, 'no nested texts');
+  }
+});
+
+test('the given values are printed: k, both coefficients, the 12-5-13 triangle, A, B, C and P', () => {
+  const words = draw().texts.map(t => t.textContent + t.children.map(c => c.textContent).join(''));
+  for (const w of [`k = 800${NBSP}lb/ft`, 'μ′s = 0.50', 'μs = 0.20', '12', '5', '13', 'A', 'B', 'C', 'P', '30°']) assert.ok(words.includes(w), `${w} in ${words.join(' | ')}`);
+});
+
+test('the caption names P at impending slip', () => {
+  assert.ok(draw().texts.some(t => t.textContent === `Scene: P ≈ 1976${NBSP}lb, B about to slip`));
+});
+
+test('P at B\'s top-right corner, 30° below the horizontal, pointing left, in every frame and phase', () => {
+  for (const f of FRAMES) for (const u of US) {
+    const { all } = draw(view(f), u), sh = sceneShifts(f, u);
+    const line = byClass(all, 'force-P').children[0].attrs;
+    near(Number(line.x2), SCENE.B[1][0] + sh.B[0], 'tip x', 0.01); near(Number(line.y2), SCENE.B[1][1] + sh.B[1], 'tip y', 0.01);
+    const dx = Number(line.x2) - Number(line.x1), dy = Number(line.y2) - Number(line.y1);
+    assert.ok(dx < 0 && dy > 0, 'left and down');
+    near(Math.atan2(dy, -dx) * 180 / Math.PI, 30, 'angle', 1e-6);
+  }
+});
+
+test('the 30° label sits outside P\'s bounding rectangle (the harness measures a diagonal arrow as its rectangle)', () => {
+  for (const f of FRAMES) for (const u of US) {
+    const { all, texts } = draw(view(f), u);
+    const P = walk(byClass(all, 'force-P')).filter(n => n.attrs.points).flatMap(n => pts(n.attrs.points));
+    const r = { x0: Math.min(...P.map(p => p[0])), x1: Math.max(...P.map(p => p[0])), y0: Math.min(...P.map(p => p[1])), y1: Math.max(...P.map(p => p[1])) };
+    const t = texts.find(n => n.textContent === '30°');
+    const x = Number(t.attrs.x), y = Number(t.attrs.y), w = 30;       // 16-unit "30°": about 28 wide, 12 above the baseline
+    const a = t.attrs['text-anchor'], x0 = a === 'end' ? x - w : a === 'middle' ? x - w / 2 : x, b = { x0, x1: x0 + w, y0: y - 13, y1: y + 4 };
+    const hit = b.x0 < r.x1 && r.x0 < b.x1 && b.y0 < r.y1 && r.y0 < b.y1;
+    assert.ok(!hit, `${f} ${u}: 30° box ${JSON.stringify(b)} inside P ${JSON.stringify(r)}`);
+  }
+});
+
+test('x dimension:"x" before Check, "x = 1.65 ft" after, gone while the push moves', () => {
+  const lab = (v, u) => draw(v, u).texts.filter(t => cls(t).includes('xdim')).map(t => t.textContent);
+  assert.deepEqual(lab(view('ground'), 0), ['x']);
+  assert.deepEqual(lab(view('ground', true), 0), [`x = 1.65${NBSP}ft`]);
+  assert.deepEqual(lab(view('wedge', true), 0.5), []);
+  assert.equal(byClass(draw(view('ground'), 1).all, 'xdim-mark'), undefined);
+  assert.ok(byClass(draw(view('ground'), 0).all, 'xdim-mark'));
+});
+
+test('motion captions by frame', () => {
+  const caps = (f) => draw(view(f)).texts.filter(t => cls(t).includes('motion-cap')).map(t => t.textContent).sort();
+  assert.deepEqual(caps('ground'), ['A moves left', 'B moves left and up']);
+  assert.deepEqual(caps('wedge'), ['B slides up A’s face', 'floor and wall move right']);
+});
+
+test('motion arrows point the way their captions say', () => {
+  const dir = (f, c) => { const l = byClass(draw(view(f)).all, c).children[0].attrs; return [Number(l.x2) - Number(l.x1), Number(l.y2) - Number(l.y1)]; };
+  const [ax, ay] = dir('ground', 'motion-A'); assert.ok(ax < 0 && ay === 0);
+  const [bx, by] = dir('ground', 'motion-B'); assert.ok(bx < 0 && by < 0);
+  const [sx, sy] = dir('wedge', 'motion-B'); near(sy / sx, 5 / 12, 'B slides along the face'); assert.ok(sx < 0);
+  const [fx, fy] = dir('wedge', 'motion-floor'); assert.ok(fx > 0 && fy === 0);
+});
+
+test('pushPhase: eased out to 900 ms, held to 1300 ms, eased back to 1900 ms, then 0', () => {
+  assert.equal(PUSH_TOTAL_MS, 1900);
+  assert.equal(pushPhase(0), 0); assert.equal(pushPhase(900), 1); assert.equal(pushPhase(1100), 1); assert.equal(pushPhase(1300), 1);
+  assert.equal(pushPhase(1900), 0); assert.equal(pushPhase(5000), 0); assert.equal(pushPhase(-5), 0);
+  near(pushPhase(450), 0.5, 'half way out'); near(pushPhase(1600), 0.5, 'half way back');
+  assert.ok(pushPhase(100) < 100 / 900, 'eased: slow start');
+});
+
+test('sceneShifts: ground moves A left 22 and B 18 up the face relative to A; the wedge frame subtracts A\'s motion', () => {
+  const g = sceneShifts('ground', 1), w = sceneShifts('wedge', 1);
+  assert.equal(g.A, -22); assert.equal(g.wall, 0); assert.equal(g.floor, 0);
+  near(g.B[0], -22 - 18 * 12 / 13, 'B x'); near(g.B[1], -18 * 5 / 13, 'B y');
+  assert.equal(w.A, 0); assert.equal(w.wall, 22); assert.equal(w.floor, 22);
+  near(w.B[0], g.B[0] - g.A, 'wedge B x'); near(w.B[1], g.B[1], 'wedge B y');
+  assert.deepEqual(sceneShifts('ground', 0), { wall: 0, floor: 0, A: 0, B: [0, 0] });
+});
+
+test('render clears first, then calls drawFbd with the view', () => {
+  const svg = stubElement('svg'), seen = [];
+  const sc = createScene(svg, { drawFbd: (s, v) => seen.push([s, v.frame]) });
+  sc.render(view('ground'), 0); const n = svg.children.length; sc.render(view('wedge'), 0);
+  assert.equal(svg.children.length, n);
+  assert.deepEqual(seen, [[svg, 'ground'], [svg, 'wedge']]);
+});
+
+test('renderScene redraws the scene only: the diagram nodes stay the same objects, after the scene, and the scene matches a full render', () => {
+  const ser = (n) => `${n.tag}${JSON.stringify(n.attrs)}${n.textContent}[${n.children.map(ser).join('')}]`;
+  const svg = stubElement('svg'), fbd = (s) => { s.appendChild(stubElement('g')).setAttribute('class', 'fbd-marker'); };
+  const sc = createScene(svg, { drawFbd: fbd });
+  sc.render(view('ground'), 0);
+  const marker = svg.children[svg.children.length - 1];
+  for (const [f, u] of [['ground', 0.5], ['wedge', 1], ['ground', 0]]) {
+    sc.renderScene(view(f), u);
+    assert.equal(svg.children[svg.children.length - 1], marker, `the diagram node is untouched ${f} ${u}`);
+    assert.equal(svg.children.filter(n => n === marker).length, 1);
+    const ref = stubElement('svg');
+    createScene(ref, { drawFbd: fbd }).render(view(f), u);
+    assert.deepEqual(svg.children.slice(0, -1).map(ser), ref.children.slice(0, -1).map(ser), `scene ${f} ${u}`);
+  }
+});
