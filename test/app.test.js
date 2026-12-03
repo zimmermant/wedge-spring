@@ -192,3 +192,36 @@ test('the harness hook exists only with ?harness=1', async () => {
   window.__wsSetAnim(0);
   assert.deepEqual(xLabel(els), ['x']);
 });
+
+// The Livelier poll (Todd, 2026-12-02): the first Check sends f_BA's choice once (0 = down A's face, 1 = up).
+function livelier() {
+  const L = { state: 'open', sent: [], answer: (v) => L.sent.push(v), onState: (f) => f(L.state) };
+  return L;
+}
+
+test('Livelier: the first complete Check sends f_BA\'s choice once; Try again and a second Check send nothing more', async () => {
+  const { els } = await boot();
+  const L = globalThis.window.Livelier = livelier();
+  end(els, 'fBA', -1).fire('click'); end(els, 'fAB', -1).fire('click');
+  els.check.fire('click');
+  assert.deepEqual(L.sent, [], 'an incomplete Check sends nothing');
+  end(els, 'fAC', 1).fire('click');
+  els.check.fire('click');
+  assert.deepEqual(L.sent, [1], 'up A\'s face is choice 1');
+  els.retry.fire('click'); pickAll(els, { fBA: 1, fAB: -1, fAC: 1 }); els.check.fire('click');
+  assert.deepEqual(L.sent, [1], 'the second Check does not replace the first answer');
+});
+
+test('Livelier: a down pick is choice 0', async () => {
+  const { els } = await boot();
+  const L = globalThis.window.Livelier = livelier();
+  pickAll(els, { fBA: 1, fAB: 1, fAC: 1 }); els.check.fire('click');
+  assert.deepEqual(L.sent, [0]);
+});
+
+test('Livelier: without it, Check works as before and nothing throws', async () => {
+  const { els } = await boot();
+  assert.equal(globalThis.window.Livelier, undefined);
+  assert.doesNotThrow(() => { pickAll(els); els.check.fire('click'); });
+  assert.ok(has(els, 'fric-true'));
+});

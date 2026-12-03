@@ -84,6 +84,16 @@ Add `?frame=wedge` to the address to open watching from wedge A.
 
 Built for an 800 × 750 Canvas iframe and a 1280 × 720 laptop window. The figure and controls fit in the first 650 px. The page has no frame-busting code and GitHub Pages sends no frame-blocking headers; some LMSs restrict what an iframe may load (their setting).
 
+**Livelier poll:** on students' phones, the page answers a multiple-choice poll on the direction of f_BA (friction on block B).
+- When: the student's first complete **Check** sends f_BA's pick, once. Picks before Check are free; Try again and a second Check send nothing more. Check still grades at once.
+- Choices: **0 = down A's face** (the right answer), **1 = up A's face**.
+- A Check made while the poll is closed is held and sent when it opens. Livelier counts an answer only while the poll is open.
+- Without Livelier (this site, the projected slide) nothing changes. Code: `src/poll.js`, `pollAnswer` in `src/view.js`.
+- Setup in Livelier:
+  1. Insert `dist/wedge_spring.html`.
+  2. On the same slide, add a multiple-choice poll with "Down A's face" first and "Up A's face" second.
+  3. Turn on **Answered by the simulation on the phones**.
+
 ## Run, build, test
 
 ```

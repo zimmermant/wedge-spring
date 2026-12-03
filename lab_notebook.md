@@ -1,5 +1,51 @@
 # Lab notebook: When does B slip? (wedge and spring)
 
+## 2026-12-02 — Deferred minors fixed and republished
+
+**Summary:** On Todd's "Fix the deferred minors and republish", the six minors from the final review were fixed test-first on `main` (7815aae), then republished to `zimmermant/wedge-spring` (public commit d666d89) with the kit's guarded republish method. The website card image was refreshed (zimmermant.github.io commit 1c00c3d).
+- Live: https://zimmermant.github.io/wedge-spring/dist/wedge_spring.html
+- Card: https://zimmermant.github.io/simulations/
+
+**Fixes:**
+1. **30° inside its angle.** The label now sits between P and the horizontal, past the arc and under P's shaft (`src/scene.js`). The reference line runs to `tx + 72`.
+2. **Harness, rule 3.** It now tests a text against an arrow's own outline (its polygons, and its line if stroked), not the arrow's bounding rectangle (`tools/browser-harness.js`: `outlines`, `polyHits`). Inside the angle and outside P's rectangle was impossible within the scene's width.
+   - A new sensitivity probe (PROBE6, a text on the most diagonal arrow's shaft) gates `flagged`. It proves the rule still catches a label on an arrow.
+   - Rules 2 and 4 still use rectangles.
+3. **Friction labels by their own body** (`src/fbd.js`). After Check, f_BA and f_AB used to stack in the gap between the bodies and read as a pair.
+   - Rule: a friction label's centre is at most 0.6 × as far from its own body as from the other.
+   - f_BA and f_AB sit side by side (no x-overlap).
+   - The pair is placed jointly (`freeSpots`). One at a time, f_BA took the only spot that suited f_AB in one pre-Check state.
+   - New candidate spots beside an arrow box's corners.
+   - Why 0.6 and not 0.5: 0.5 cannot be met before Check, because the rings and the pick arrow box in the f_AB label.
+4. **Marks name their force:** aria-label "friction on A from B: wrong" (same wording as the rings).
+5. **README:** full citations with links (Davis & Lorimer 2018, ASEE PEER PDF; Close 2005, UW ResearchWorks; Kızılcık et al. 2021, DOI). Plain f_BA notation instead of U+20D7.
+6. **Leftovers:** removed `#from-link`, `.pair-on` and `[data-pair]` CSS; fixed stale comments in `src/styles.css` and `src/svg.js`; a comment on why fixed labels are not added to `taken.boxes`.
+
+**New tests:**
+- 30° inside the angle, past the arc, clear of P's shaft, and inside the scene.
+- Friction labels by their own body, not stacked.
+- Each mark at most half as far from its own label as from another. This one passed on first run: a guard, not a red-green test.
+- Marks name their force.
+- No leftover CSS.
+- The harness source keeps the outline rule and the shaft gate.
+
+**Checks:**
+- Suite: 139 pass.
+- Audit: 141 of 141 caught, 139 of 139 tests reached (`--coverage --strict`, 2 GB cap, run twice; a test was added during the first run).
+- Harness, local and live, at 1280 × 720 and 800 × 750: 74 states each, 0 violations, sensitivity flagged (shaft probe caught), budget ok, queries 0.
+- Republish:
+  - deletion guard: nothing missing
+  - export suite: 139 pass
+  - rebuilt page byte-identical to `dist/`
+  - scans: no local paths, keys or emails; no `docs/`, `.superpowers/` or `.claude/`
+- Live file equal to `dist/` about 90 s after the push.
+
+**Problem:** a quick hand mutation of `src/fbd.js` was run while the audit was mutating files. The audit had not reached fbd.js yet, and the tree was checked afterwards: the rebuilt page and harness were byte-identical to the harnessed copies.
+
+**Open:**
+- The ✓ of f_BA and the ✗ of f_AB sit near each other between the labels after Check. Each still hugs its own label (the new test).
+- Not tried: Firefox, Safari, a real Canvas iframe.
+
 ## 2026-12-02 — Published to GitHub Pages
 
 **Summary:** On Todd's "Publish it", first publish to the new public repo `zimmermant/wedge-spring` (public commit 0dddb78). Pages serves `main` `/`.

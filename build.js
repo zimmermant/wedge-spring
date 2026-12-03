@@ -10,7 +10,7 @@ const SRC = join(root, 'src');
 
 // ---- CONFIG: the only part to edit for a new simulation -------------------------------------------------
 // Dependency order. app.js runs last because it touches the DOM immediately.
-export const MODULES = ['format.js', 'physics.js', 'svg.js', 'view.js', 'presets.js', 'scene.js', 'fbd.js', 'controls.js', 'app.js'];
+export const MODULES = ['format.js', 'physics.js', 'svg.js', 'view.js', 'presets.js', 'scene.js', 'fbd.js', 'controls.js', 'poll.js', 'app.js'];
 
 // One entry per output file: its template, its stylesheets (concatenated in this order) and its module list.
 // A second page (say a detailed-calculation page) is a second entry with its own template, css and modules; each

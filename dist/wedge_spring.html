@@ -252,6 +252,11 @@ function grade(pred) {
 }
 
 // reset goes back to the view the page loaded with (a link's frame): no picks, not checked.
+// The Livelier poll's choice for f_BA (Todd, 2026-12-02): 0 = down A's face, 1 = up A's face, null = no pick yet.
+function pollAnswer(pred) {
+  return pred.fBA === 1 ? 0 : pred.fBA === -1 ? 1 : null;
+}
+
 function createView(initial = {}) {
   let cur = viewCopy({ ...VIEW_DEFAULTS, ...initial, pred: { ...VIEW_DEFAULTS.pred } });
   const start = viewCopy(cur);
@@ -810,7 +815,32 @@ function predictView(view) {
     checkDisabled: true, retryHidden: false, hintHtml: g.right === 3 ? ALL_RIGHT_HINT : g.wrong.map(k => PREDICT_HINTS[k]).join(' ') };
 }
 
+// ===== poll.js =====
+// Sends the page's poll answer to Livelier (Todd, 2026-12-02; copied from foam_beam's poll.js). On a student's phone
+// Livelier puts a `Livelier` object on the page; per its guide the page calls Livelier.answer(value) when the student
+// is done ("a multiple-choice poll takes the number of the choice (the first is 0) ... Calling it again replaces the
+// answer ... It counts only while the question is open"), and Livelier.state / Livelier.onState(fn) say whether the
+// poll is 'open', 'locked' or 'revealed'. Only the FIRST answer is kept, and sent once, as soon as the poll is open.
+// Anywhere else (no Livelier, or no answer call: the projected slide, a plain browser) it does nothing.
+function pollSender(liv) {
+  const ok = Boolean(liv) && typeof liv.answer === 'function';
+  let held = null;
+  let sent = false;
+  const isOpen = () => !liv.state || liv.state === 'open';
+  const flush = () => {
+    if (!ok || sent || held === null || !isOpen()) return;
+    liv.answer(held);
+    sent = true;
+  };
+  if (ok && typeof liv.onState === 'function') liv.onState(flush);
+  return value => {
+    if (held === null && value !== undefined) held = value;   // a null offer leaves held null: still no answer
+    flush();
+  };
+}
+
 // ===== app.js =====
+
 
 
 
@@ -872,7 +902,16 @@ function appStart() {
 
   for (const [value, b] of Object.entries(segs)) b.addEventListener('click', () => { stopPush(); view.set({ frame: value }); draw(); });
   // Check disables itself and Try again hides itself: hand the keyboard focus on (to Try again, then to the first ring).
-  ui.check.addEventListener('click', () => { view.check(); if (view.get().checked) ui.retry.focus(); });
+  // A Livelier poll on f_BA (Todd, 2026-12-02): the first complete Check offers f_BA's choice; pollSender keeps only the
+  // first and sends it once while the poll is open. Made at that Check, so Livelier's object is surely on the page.
+  let offerPoll = null;
+  ui.check.addEventListener('click', () => {
+    view.check();
+    if (!view.get().checked) return;
+    if (!offerPoll) offerPoll = pollSender(typeof window !== 'undefined' ? window.Livelier : undefined);
+    offerPoll(pollAnswer(view.get().pred));
+    ui.retry.focus();
+  });
   ui.retry.addEventListener('click', () => {
     view.retry();
     const first = findEnd($('fig'), ['fBA', '1']);

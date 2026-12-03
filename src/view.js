@@ -19,6 +19,11 @@ export function grade(pred) {
 }
 
 // reset goes back to the view the page loaded with (a link's frame): no picks, not checked.
+// The Livelier poll's choice for f_BA (Todd, 2026-12-02): 0 = down A's face, 1 = up A's face, null = no pick yet.
+export function pollAnswer(pred) {
+  return pred.fBA === 1 ? 0 : pred.fBA === -1 ? 1 : null;
+}
+
 export function createView(initial = {}) {
   let cur = viewCopy({ ...VIEW_DEFAULTS, ...initial, pred: { ...VIEW_DEFAULTS.pred } });
   const start = viewCopy(cur);

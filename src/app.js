@@ -1,4 +1,5 @@
-import { createView } from './view.js';
+import { createView, pollAnswer } from './view.js';
+import { pollSender } from './poll.js';
 import { createScene, pushPhase, PUSH_TOTAL_MS } from './scene.js';
 import { drawFbd } from './fbd.js';
 import { predictView } from './controls.js';
@@ -59,7 +60,16 @@ function appStart() {
 
   for (const [value, b] of Object.entries(segs)) b.addEventListener('click', () => { stopPush(); view.set({ frame: value }); draw(); });
   // Check disables itself and Try again hides itself: hand the keyboard focus on (to Try again, then to the first ring).
-  ui.check.addEventListener('click', () => { view.check(); if (view.get().checked) ui.retry.focus(); });
+  // A Livelier poll on f_BA (Todd, 2026-12-02): the first complete Check offers f_BA's choice; pollSender keeps only the
+  // first and sends it once while the poll is open. Made at that Check, so Livelier's object is surely on the page.
+  let offerPoll = null;
+  ui.check.addEventListener('click', () => {
+    view.check();
+    if (!view.get().checked) return;
+    if (!offerPoll) offerPoll = pollSender(typeof window !== 'undefined' ? window.Livelier : undefined);
+    offerPoll(pollAnswer(view.get().pred));
+    ui.retry.focus();
+  });
   ui.retry.addEventListener('click', () => {
     view.retry();
     const first = findEnd($('fig'), ['fBA', '1']);
