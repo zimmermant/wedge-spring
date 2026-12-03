@@ -123,16 +123,27 @@ test('P at B\'s top-right corner, 30° below the horizontal, pointing left, in e
   }
 });
 
-test('the 30° label sits outside P\'s bounding rectangle (the harness measures a diagonal arrow as its rectangle)', () => {
+test('the 30° label sits inside its angle (between P and the horizontal, past the arc), clear of P\'s outline and in the scene', () => {
   for (const f of FRAMES) for (const u of US) {
-    const { all, texts } = draw(view(f), u);
+    const { all, texts } = draw(view(f), u), sh = sceneShifts(f, u);
+    const tx = SCENE.B[1][0] + sh.B[0], ty = SCENE.B[1][1] + sh.B[1];
     const P = walk(byClass(all, 'force-P')).filter(n => n.attrs.points).flatMap(n => pts(n.attrs.points));
-    const r = { x0: Math.min(...P.map(p => p[0])), x1: Math.max(...P.map(p => p[0])), y0: Math.min(...P.map(p => p[1])), y1: Math.max(...P.map(p => p[1])) };
     const t = texts.find(n => n.textContent === '30°');
-    const x = Number(t.attrs.x), y = Number(t.attrs.y), w = 30;       // 16-unit "30°": about 28 wide, 12 above the baseline
+    const x = Number(t.attrs.x), y = Number(t.attrs.y), w = 30;       // 16-unit "30°": at most 30 wide, 13 above the baseline, 4 below
     const a = t.attrs['text-anchor'], x0 = a === 'end' ? x - w : a === 'middle' ? x - w / 2 : x, b = { x0, x1: x0 + w, y0: y - 13, y1: y + 4 };
-    const hit = b.x0 < r.x1 && r.x0 < b.x1 && b.y0 < r.y1 && r.y0 < b.y1;
-    assert.ok(!hit, `${f} ${u}: 30° box ${JSON.stringify(b)} inside P ${JSON.stringify(r)}`);
+    // inside the angle: every corner above the horizontal through P's tip and below P's line; beyond the 36-unit arc
+    for (const [cx, cy] of [[b.x0, b.y0], [b.x1, b.y0], [b.x0, b.y1], [b.x1, b.y1]]) {
+      const ang = Math.atan2(ty - cy, cx - tx) * 180 / Math.PI;
+      assert.ok(ang > 0 && ang < 30, `${f} ${u}: corner ${cx},${cy} at ${ang.toFixed(1)}° is outside the 0-30° angle`);
+      assert.ok(Math.hypot(cx - tx, cy - ty) > 36, `${f} ${u}: corner inside the arc`);
+    }
+    // clear of P's outline: no outline vertex in the box, and the box's top-left corner below P's lower edge
+    assert.ok(!P.some(([px, py]) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1), `${f} ${u}: P's outline enters the 30° box`);
+    const at = ([p, q]) => (b.x0 - p[0]) * (b.x0 - q[0]) <= 0 ? p[1] + (q[1] - p[1]) * (b.x0 - p[0]) / (q[0] - p[0]) : -Infinity;
+    const lower = Math.max(at([P[0], P[1]]), at([P[5], P[6]]));       // the shaft's two long edges (arrowPoints' order), at x0
+    assert.ok(lower > -Infinity, `${f} ${u}: the box's left edge is off P's shaft`);
+    assert.ok(b.y0 > lower, `${f} ${u}: 30° box top ${b.y0} above P's lower edge ${lower.toFixed(1)}`);
+    assert.ok(b.x1 <= 432, `${f} ${u}: 30° box runs past the scene into the diagrams`);
   }
 });
 

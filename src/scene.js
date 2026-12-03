@@ -148,9 +148,9 @@ function drawScene(svg, view, u) {
   sceneText(svg, 92, 274, withUnit('k = 800', 'lb/ft'), 'given', { anchor: 'middle' });
   // P at B's top-right corner, 30 degrees below the horizontal, with its reference line and angle
   const tx = S.B[1][0] + bx, ty = S.B[1][1] + by, c = Math.cos(P_DEG * RAD), s = Math.sin(P_DEG * RAD);
-  el('line', { class: 'vb', x1: tx + 2, y1: ty, x2: tx + 64, y2: ty, stroke: COLORS.muted, 'stroke-width': 1 }, svg);
+  el('line', { class: 'vb', x1: tx + 2, y1: ty, x2: tx + 72, y2: ty, stroke: COLORS.muted, 'stroke-width': 1 }, svg);
   el('path', { class: 'vb', d: `M ${tx + 36} ${ty} A 36 36 0 0 0 ${Number((tx + 36 * c).toFixed(2))} ${Number((ty - 36 * s).toFixed(2))}`, fill: 'none', stroke: COLORS.muted }, svg);
-  sceneText(svg, tx + 36, ty + 17, '30°', 'angle', { size: 16, anchor: 'middle' });   // under the arc's foot: the angle itself lies inside P's bounding rectangle
+  sceneText(svg, tx + 54, ty - 5, '30°', 'angle', { size: 16, anchor: 'middle' });    // in the angle, past the arc, under P's shaft
   forceArrow(svg, tx + S.pLen * c, ty - S.pLen * s, tx, ty, 'F', 'force-P');
   sceneText(svg, tx + S.pLen * c - 12, ty - S.pLen * s - 6, 'P', 'letter', { italic: true, serif: true, fill: COLORS.F[1], anchor: 'end' });
   vecMark(svg, tx + S.pLen * c - 17, ty - S.pLen * s - 22, COLORS.F[1]);

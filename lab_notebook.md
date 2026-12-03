@@ -1,5 +1,35 @@
 # Lab notebook: When does B slip? (wedge and spring)
 
+## 2026-12-02 — Published to GitHub Pages
+
+**Summary:** On Todd's "Publish it", first publish to the new public repo `zimmermant/wedge-spring` (public commit 0dddb78). Pages serves `main` `/`.
+- Live: https://zimmermant.github.io/wedge-spring/dist/wedge_spring.html
+- The root `index.html` redirects there.
+
+**How:** the kit's `publishing.md` method for a first publish.
+1. The root redirect and the README's live address and iframe snippet were committed here first (c1bd28a), so a later republish cannot delete them.
+2. `git archive HEAD` into a scratch export, then checks there:
+   - suite 134 pass
+   - the rebuilt page byte-identical to `dist/`
+   - scan for local paths, keys and emails: nothing
+   - no `docs/`, `.superpowers/` or `.claude/`
+3. `gh repo create --public --push`, then Pages enabled with `gh api`.
+
+**Checks on the live site:**
+- The live file was byte-identical to `dist/` about 50 s after the push.
+- The root redirects to the page.
+- Browser harness run from the live site, at 1280 × 720 and 800 × 750: 74 states each, 0 violations, sensitivity flagged, budget ok, queries 0.
+- `?frame=wedge` opens with Wedge A pressed.
+
+**Not tried:** Firefox, Safari, a real Canvas iframe.
+
+**Deviation:** `build` was merged into `main` by fast-forward, not the kit's `--no-ff`. The history is linear either way.
+
+**Next:**
+- The deferred minors, listed in the build entry below.
+- Republish with the kit's republish method; never push `main` directly, because `.gitignore` keeps `docs/` local and the export drops it.
+- Done on Todd's "Add the card": the eighth card on https://zimmermant.github.io/simulations/ (zimmermant.github.io commit f71ad60). Its image is the page in its starting state, so it gives away no answer.
+
 ## 2026-12-02 (build)
 
 **Summary:** Built the page on branch `build` in the worktree `../../.worktrees/wedge-spring-build`, following the plan (6 tasks, executed inline).

@@ -75,3 +75,7 @@ test('subscripts keep the 12 px floor', () => {
 test('an aria-disabled button (Push while moving) looks disabled, as a disabled one does', () => {
   assert.match(css, /\.btn:disabled, \.btn\[aria-disabled="true"\] \{ opacity: \.45; cursor: not-allowed;/);
 });
+
+test('no leftover CSS from wedge_fbd: no rule for the From-the-link note or the lit partner pairs', () => {
+  for (const s of ['#from-link', '.pair-on', '[data-pair]']) assert.ok(!css.includes(s), s);
+});

@@ -23,7 +23,9 @@
 //   | overlap        | two boxes overlap only if the intersection exceeds 0.5 viewBox units in x AND in y |
 //   | floors         | fewer texts or top-level g than SIM.floors is itself a violation (a renamed class cannot pass vacuously) |
 //   | page text      | in #controls and the prediction row every element must compute to >= SIM.minTextPx (checkPage) |
-//   | BLIND SPOT     | every box is a bounding RECTANGLE: a diagonal arrow claims its whole rectangle |
+//   | arrow outline  | rule 3 tests a text against an arrow's own polygons (and its line, if stroked), not its rectangle, |
+//   |                | so a label may sit in the open corner of a diagonal arrow's rectangle (the 30° in P's angle) |
+//   | BLIND SPOT     | every other box is a bounding RECTANGLE, and rules 2 and 4 use the arrow's rectangle |
 //   | BLIND SPOT     | the friction rings (`g.hit`), the "?" bubbles and the ✓/✗ marks are `vb` decoration: not measured here; |
 //   |                | test/fbd.test.js "labels clear in every state" keeps labels off them |
 //   | BLIND SPOT     | colour-only ties and label-to-graphic association are not checked; nor glyph size |
@@ -130,6 +132,35 @@
   const name = (el, b) => el.tagName === 'text'
     ? `text "${el.textContent}"`
     : `<${el.tagName}${el.getAttribute('class') ? '.' + el.getAttribute('class').replace(/\s+/g, '.') : ''}> @${r1(b.x0)},${r1(b.y0)}-${r1(b.x1)},${r1(b.y1)}`;
+  // An arrow's own outline in viewBox units: each polygon, and its line when stroked (a thin quad of the stroke's width).
+  function outlines(c, a) {
+    const inv = c.fig.getScreenCTM().inverse(), out = [];
+    const pt = (el, x, y) => { const p = c.fig.createSVGPoint(); p.x = x; p.y = y; return p.matrixTransform(inv.multiply(el.getScreenCTM())); };
+    for (const el of a.el.children) {
+      if (el.tagName === 'polygon') out.push(el.getAttribute('points').trim().split(/\s+/).map(q => { const [x, y] = q.split(',').map(Number); return pt(el, x, y); }));
+      if (el.tagName === 'line' && el.getAttribute('stroke') !== 'none') {
+        const n = (k) => Number(el.getAttribute(k)), w = (parseFloat(el.getAttribute('stroke-width')) || 1) / 2;
+        const L = Math.hypot(n('x2') - n('x1'), n('y2') - n('y1')) || 1, px = -(n('y2') - n('y1')) / L * w, py = (n('x2') - n('x1')) / L * w;
+        out.push([[n('x1') + px, n('y1') + py], [n('x2') + px, n('y2') + py], [n('x2') - px, n('y2') - py], [n('x1') - px, n('y1') - py]].map(([x, y]) => pt(el, x, y)));
+      }
+    }
+    return out;
+  }
+  // Does a polygon cross a box (the box shrunk by TOL, so a mere touch passes)? A vertex inside the box, a box corner
+  // inside the polygon, or an edge of one crossing an edge of the other.
+  function polyHits(poly, b) {
+    const r = { x0: b.x0 + TOL, y0: b.y0 + TOL, x1: b.x1 - TOL, y1: b.y1 - TOL };
+    if (r.x0 >= r.x1 || r.y0 >= r.y1) return false;
+    if (poly.some(p => p.x > r.x0 && p.x < r.x1 && p.y > r.y0 && p.y < r.y1)) return true;
+    const inPoly = (x, y) => { let k = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], q = poly[j]; if ((a.y > y) !== (q.y > y) && x < (q.x - a.x) * (y - a.y) / (q.y - a.y) + a.x) k = !k; } return k; };
+    const C = [[r.x0, r.y0], [r.x1, r.y0], [r.x1, r.y1], [r.x0, r.y1]];
+    if (C.some(([x, y]) => inPoly(x, y))) return true;
+    const cross = (p1, p2, p3, p4) => { const d = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+      return d(p3, p4, p1) * d(p3, p4, p2) < 0 && d(p1, p2, p3) * d(p1, p2, p4) < 0; };
+    for (let i = 0; i < poly.length; i++) { const a = poly[i], q = poly[(i + 1) % poly.length];
+      for (let k = 0; k < 4; k++) if (cross([a.x, a.y], [q.x, q.y], C[k], C[(k + 1) % 4])) return true; }
+    return false;
+  }
   const topLevelG = (c) => Array.from(c.fig.querySelectorAll('.g')).filter(e => !e.parentElement.closest('.g'));
 
   // Every geometry rule in one place; used by sweep, queries and sensitivity. Returns { violations, minPx, nTexts, nG }.
@@ -145,8 +176,10 @@
     for (let i = 0; i < texts.length; i++) for (let j = i + 1; j < texts.length; j++) {                          // 2
       if (hits(texts[i].b, texts[j].b)) bad(`${name(texts[i].el, texts[i].b)} overlaps ${name(texts[j].el, texts[j].b)}`);
     }
+    const shapes = new Map(arrows.map(a => [a, outlines(c, a)]));
     for (const x of texts) for (const g of gs) {                                                                 // 3
-      if (hits(x.b, g.b)) bad(`${name(x.el, x.b)} overlaps ${name(g.el, g.b)}`);
+      const on = shapes.has(g) ? hits(x.b, g.b) && shapes.get(g).some(p => polyHits(p, x.b)) : hits(x.b, g.b);
+      if (on) bad(`${name(x.el, x.b)} overlaps ${name(g.el, g.b)}`);
     }
     for (const a of arrows) for (const p of pcs) {                                                               // 4
       if (hits(a.b, p.b)) bad(`${name(a.el, a.b)} overlaps circle ${name(p.el, p.b)}`);
@@ -318,6 +351,11 @@
       put(first.getAttribute('x'), first.getAttribute('y'), 'PROBE2', 16, first.getAttribute('text-anchor'));
       put(SIM.viewBox.w - 5, SIM.clearSpot.y, 'PROBE3', 16);              // 3: runs past the right edge of the viewBox
       put(SIM.clearSpot.x, SIM.clearSpot.y, 'PROBE4', 10);                  // 4: renders below the minimum size
+      // 6: on the shaft of the most diagonal arrow (its line's midpoint): the outline test must still name that arrow
+      const arrs = gs.filter(g => g.el.tagName === 'g' && g.el.firstElementChild && g.el.firstElementChild.tagName === 'line');
+      const diag = arrs.reduce((m, g) => (Math.min(g.b.x1 - g.b.x0, g.b.y1 - g.b.y0) > Math.min(m.b.x1 - m.b.x0, m.b.y1 - m.b.y0) ? g : m));
+      const sp = diag.el.firstElementChild, mid = (k) => (Number(sp.getAttribute(k + '1')) + Number(sp.getAttribute(k + '2'))) / 2;
+      put(mid('x'), mid('y') + 6, 'PROBE6', 16, 'middle');
       // 5: a 10 px span in the controls (checkPage must name it)
       tiny = main.doc.createElement('span');
       tiny.textContent = 'PLANTTINY';
@@ -332,15 +370,16 @@
       const textCaught = of('PROBE2').some(v => v.includes(`overlaps text "${first.textContent}"`) || v.includes(`"${first.textContent}" overlaps`));
       const clipCaught = of('PROBE3').some(v => v.includes('outside the viewBox'));
       const smallCaught = of('PROBE4').some(v => v.includes('renders at'));
+      const shaftCaught = of('PROBE6').some(v => v.endsWith(`overlaps ${name(diag.el, diag.b)}`));
       const onlyPlanted = all.length === named.length;                       // no genuine element is flagged
-      r = { gCaught, textCaught, clipCaught, smallCaught, tinyCaught, clearSpotEmpty, onlyPlanted, named: named.length };
+      r = { gCaught, textCaught, clipCaught, smallCaught, shaftCaught, tinyCaught, clearSpotEmpty, onlyPlanted, named: named.length };
     } finally {
       for (const n of planted) n.remove();
       if (tiny) tiny.remove();
       restore();
     }
     r.cleanAfter = checkFigure('after').violations.length === 0 && checkPage('after').length === 0;
-    r.flagged = r.gCaught && r.textCaught && r.clipCaught && r.smallCaught && r.tinyCaught && r.clearSpotEmpty && r.onlyPlanted && r.cleanAfter;
+    r.flagged = r.gCaught && r.textCaught && r.clipCaught && r.smallCaught && r.shaftCaught && r.tinyCaught && r.clearSpotEmpty && r.onlyPlanted && r.cleanAfter;
     return r;
   }
 

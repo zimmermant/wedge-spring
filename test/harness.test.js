@@ -75,3 +75,8 @@ test('harness: the rule texts name what it checks', () => {
   assert.match(harnessSource, /THE RULES/);
   for (const word of ['TOP-LEVEL', 'BLIND SPOT', 'floors', 'clearSpot']) assert.ok(harnessSource.includes(word), word);
 });
+
+test('harness: rule 3 tests a text against an arrow\'s own outline, and the sensitivity check gates on a text on a shaft', () => {
+  assert.match(harnessSource, /const on = shapes\.has\(g\) \? hits\(x\.b, g\.b\) && shapes\.get\(g\)\.some\(p => polyHits\(p, x\.b\)\) : hits\(x\.b, g\.b\);/);
+  assert.match(harnessSource, /r\.flagged = [^;]*r\.shaftCaught/);
+});

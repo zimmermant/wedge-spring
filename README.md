@@ -14,12 +14,12 @@ A teaching simulation for a wedge-and-spring friction problem: predict the frict
 - Nothing is an input: every value is fixed.
 
 **What the student does**
-1. Predicts the direction of each friction force by clicking an end of its "?": f⃗_BA (on B from A), f⃗_AB (on A from B) and f⃗_AC (on A from floor C).
+1. Predicts the direction of each friction force by clicking an end of its "?": f_BA (on B from A), f_AB (on A from B) and f_AC (on A from floor C).
 2. Presses **Check** (enabled once all three are chosen).
 
 The page then grades the three directions, draws the true arrows to scale, marks each ✓ or ✗, and gives a hint for each wrong pick.
 
-**Names:** the first subscript is the body acted on, the second the body exerting it. The spring force on A is F⃗_s.
+**Names:** the first subscript is the body acted on, the second the body exerting it. The spring force on A is F_s.
 
 Open `dist/wedge_spring.html` in any browser. It is one self-contained file (about 48 KB): no server, no network, no external URL.
 
@@ -46,12 +46,12 @@ At impending slip B slides **up** A's face, so f_BA points down the face at its 
 - The spring's compression under the floor: "x" before Check, "x = 1.65 ft" after.
 - **Watch from: Ground | Wedge A** switches the motion arrows:
   - From the ground, A moves left and B moves left and up.
-  - From wedge A, B slides up A's face and the floor and wall move right. That is the motion f⃗_BA opposes.
+  - From wedge A, B slides up A's face and the floor and wall move right. That is the motion f_BA opposes.
 - **▶ Push** plays a short nudge (about 1.9 s) in the chosen frame.
 
 **The free-body diagrams:** block B above, wedge A below, each drawn at 0.8 of its scene size.
 - One force scale for every arrow: 0.03 units per lb.
-- On B: P⃗, W⃗_B, N⃗_BA and the f⃗_BA choice. On A: F⃗_s, W⃗_A, N⃗_AB, N⃗_AC, and the f⃗_AB and f⃗_AC choices.
+- On B: P, W_B, N_BA and the f_BA choice. On A: F_s, W_A, N_AB, N_AC, and the f_AB and f_AC choices.
 - After Check: each true friction at scale (never shorter than its choice), a wrong pick dashed beside it, ✓ or ✗ by each label.
 
 **The prediction row:** the graded pill (colour *and* words), Check, Try again, and the hint.
@@ -106,6 +106,6 @@ A PHYS-291 Statics simulation, the third on wedges (after `wedge_fbd` and `wedge
 **Physics:** wedges with Coulomb friction (Hibbeler, *Engineering Mechanics: Statics*, ch. 8).
 
 **Education research:**
-- Davis & Lorimer (2018), on free-body diagrams of a friction wedge.
+- Davis & Lorimer (2018), "Student performance on drawing free-body diagrams and the effect on problem solving", ASEE Annual Conference (https://peer.asee.org/student-performance-on-drawing-free-body-diagrams-and-the-effect-on-problem-solving.pdf), on free-body diagrams of a friction wedge.
 - Kızılcık et al. (2021, https://doi.org/10.1103/PhysRevPhysEducRes.17.023107), on "friction opposes motion".
-- Close (2005), on friction drawn on one body only.
+- Close (2005), "Improving instruction in mechanics through identification and elicitation of pivotal cases in student reasoning", PhD dissertation, University of Washington (https://digital.lib.washington.edu/researchworks/items/00d8fe84-e5ae-4d43-b9a2-ce483c7d7c8c), on friction drawn on one body only.

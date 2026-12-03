@@ -129,6 +129,15 @@ test('after Check: no rings, the true frictions at scale (never shorter than the
   }
 });
 
+test('each ✓/✗ mark names its force for a screen reader', () => {
+  const on = { fBA: 'friction on B from A', fAB: 'friction on A from B', fAC: 'friction on A from floor C' };
+  for (const p of COMPLETE) {
+    const { all } = draw(p, true), g = grade(p);
+    const labels = all.filter(n => /mark-(ok|bad)/.test(cls(n))).map(n => n.attrs['aria-label']).sort();
+    assert.deepEqual(labels, KEYS.map(k => `${on[k]}: ${g.wrong.includes(k) ? 'wrong' : 'right'}`).sort(), JSON.stringify(p));
+  }
+});
+
 // ---- layout: every label box clear of the others, the bodies, the rings and the arrows ----------------------------------
 const overlap = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
 function inPoly([x, y], poly) {
@@ -173,6 +182,36 @@ test('labels clear of every arrow\'s bounding rectangle in every state (the harn
   for (const st of STATES) {
     const L = fbdLayout({ ...VIEW_DEFAULTS, ...st });
     for (const l of L.labels) for (const s of L.arrows) assert.ok(!overlap(l.box, arrowRect(s)), `${l.id} inside the rectangle of arrow ${s.id} ${JSON.stringify(st)}`);
+  }
+});
+
+test('each friction label reads as its own body\'s: at most 0.6 times as far from its body as from the other, f_BA and f_AB side by side, not stacked', () => {
+  const segD = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };
+  const polyD = (p, P) => Math.min(...P.map((a, i) => segD(p, a, P[(i + 1) % P.length])));
+  const own = { fBA: 'B', fAB: 'A', fAC: 'A' }, other = { fBA: 'A', fAB: 'B', fAC: 'B' };
+  for (const v of STATES) {
+    const L = fbdLayout({ ...VIEW_DEFAULTS, ...v }), at = Object.fromEntries(L.labels.map(l => [l.id, l]));
+    for (const k of KEYS) {
+      if (!at[k]) continue;
+      const b = at[k].box, c = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2];
+      const dOwn = polyD(c, FBD_BODIES[own[k]]), dOther = polyD(c, FBD_BODIES[other[k]]);
+      assert.ok(dOwn <= 0.6 * dOther, `${JSON.stringify(v)} ${k}: ${dOwn.toFixed(1)} from its body, ${dOther.toFixed(1)} from the other`);
+    }
+    if (at.fBA && at.fAB) {
+      const a = at.fBA.box, b = at.fAB.box;
+      assert.ok(a.x1 <= b.x0 || b.x1 <= a.x0, `${JSON.stringify(v)}: f_BA and f_AB labels stacked (x ${a.x0}-${a.x1} and ${b.x0}-${b.x1})`);
+    }
+  }
+});
+
+test('each ✓/✗ mark reads as its own label\'s: at most half as far from it as from any other friction label', () => {
+  const gap = (a, b) => Math.hypot(Math.max(0, a.x0 - b.x1, b.x0 - a.x1), Math.max(0, a.y0 - b.y1, b.y0 - a.y1));
+  for (const pred of COMPLETE) {
+    const L = fbdLayout({ ...VIEW_DEFAULTS, pred, checked: true }), at = Object.fromEntries(L.labels.map(l => [l.id, l]));
+    for (const m of L.obstacles.filter(o => o.kind === 'mark')) {
+      const k = m.id.slice(5), own = gap(m.box, at[k].box), others = KEYS.filter(j => j !== k).map(j => gap(m.box, at[j].box));
+      assert.ok(own <= 0.5 * Math.min(...others), `${JSON.stringify(pred)} ${k}: mark ${own.toFixed(1)} from its label, ${Math.min(...others).toFixed(1)} from another`);
+    }
   }
 });
 

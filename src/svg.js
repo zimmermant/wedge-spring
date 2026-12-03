@@ -8,12 +8,12 @@ export const COLORS = {
   sky:    '#dde4ec',   // background above the ground
   ground: '#c9d1db',   // ground C
   line:   '#7b8593',   // ground line, frames
-  steel:  '#2b2f36',   // roller outlines
+  steel:  '#2b2f36',   // the wall and the spring
   wood:   '#6b4a2a',   // wedge outline
   motion: '#a0522d',   // the dashed motion arrows
   F:      ['#5a9cf0', '#1450a0'],   // the push
   f:      ['#f07a52', '#a2321a'],   // friction
-  fBad:   ['#e0645a', '#8f1d15'],   // a friction the ground cannot give (no equilibrium; app 2)
+  fBad:   ['#e0645a', '#8f1d15'],   // a wrong friction pick, dashed
   N:      ['#5cc06d', '#1c6a2a'],   // normal forces
   W:      ['#8a909c', '#3a3f48'],   // weight
   S:      ['#a77be0', '#5b2a9e'],   // the spring force

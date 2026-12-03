@@ -104,21 +104,28 @@ function spotsFor(a) {
     out.push({ x: cx + dx, y: r.y0 - 15 - d }, { x: cx + dx, y: r.y1 + 16 + d });
   }
   for (const d of [0, 10, 20]) out.push({ x: r.x0 - 20 - d, y: cy }, { x: r.x1 + 20 + d, y: cy });
+  // and beside its corners (a friction label tucked between its arrow and a ring)
+  for (const d of [0, 10]) for (const y of [r.y0, r.y1]) out.push({ x: r.x1 + 20 + d, y }, { x: r.x0 - 20 - d, y });
   return out;
 }
 
-// Places one label among what is taken. -> { x, y, box }, the first free spot (or the least bad, which the tests catch).
-function place(a, sub, taken) {
+// How bad a label box is among what is taken: 10 outside the area, 1 per thing it touches, 0.5 if it does not suit.
+const badness = (box, taken, suits) => (inArea(box) ? 0 : 10) + (suits(box) ? 0 : 0.5) + taken.boxes.filter(b => overlap(box, b)).length
+  + taken.polys.filter(p => hitsPoly(box, p)).length + taken.segs.filter(s => hitsSeg(box, s)).length;
+const spotBoxes = (a, sub) => spotsFor(a).map(c => { const x = Number(c.x.toFixed(2)), y = Number((c.y + 7.5).toFixed(2)); return { x, y, box: labelBox(x, y, sub) }; });
+// Places one label among what is taken. -> { x, y, box }, the first free spot that also suits(box) (or the least bad,
+// which the tests catch).
+function place(a, sub, taken, suits = () => true) {
   let best = null, bestBad = Infinity;
-  for (const c of spotsFor(a)) {
-    const x = Number(c.x.toFixed(2)), y = Number((c.y + 7.5).toFixed(2)), box = labelBox(x, y, sub);
-    const bad = (inArea(box) ? 0 : 10) + taken.boxes.filter(b => overlap(box, b)).length + taken.polys.filter(p => hitsPoly(box, p)).length
-      + taken.segs.filter(s => hitsSeg(box, s)).length;
-    if (bad === 0) return { x, y, box };
-    if (bad < bestBad) { best = { x, y, box }; bestBad = bad; }
+  for (const s of spotBoxes(a, sub)) {
+    const bad = badness(s.box, taken, suits);
+    if (bad === 0) return s;
+    if (bad < bestBad) { best = s; bestBad = bad; }
   }
   return best;
 }
+// Every free spot that suits, in place()'s order.
+const freeSpots = (a, sub, taken, suits) => spotBoxes(a, sub).filter(s => badness(s.box, taken, suits) === 0);
 function placeMark(near, taken) {
   const cy = (near.y0 + near.y1) / 2 + 3, out = [[near.x1 + 13, cy], [near.x0 - 13, cy], [(near.x0 + near.x1) / 2, near.y0 - 12], [(near.x0 + near.x1) / 2, near.y1 + 12]];
   for (const [x, y] of out) {
@@ -127,6 +134,20 @@ function placeMark(near, taken) {
   }
   const [x, y] = out[0];
   return { x, y, box: sqBox(x, y, 10) };
+}
+
+// A friction label must read as its own body's: its centre at most 0.6 times as far from its body as from the other, and
+// f_BA and f_AB side by side, never stacked in the gap between the bodies (stacked, they read as one pair).
+const segD = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p.x - a[0]) * dx + (p.y - a[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(p.x - a[0] - t * dx, p.y - a[1] - t * dy); };
+const polyD = (p, P) => Math.min(...P.map((a, i) => segD(p, a, P[(i + 1) % P.length])));
+const OWN = { fBA: ['B', 'A'], fAB: ['A', 'B'], fAC: ['A', 'B'] };
+const PARTNER = { fBA: 'fAB', fAB: 'fBA' };
+function suitsFriction(key, labels) {
+  const [own, other] = OWN[key], mate = labels.find(l => l.id === PARTNER[key]);
+  return (b) => {
+    const c = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 };
+    return polyD(c, FBD_BODIES[own]) <= 0.6 * polyD(c, FBD_BODIES[other]) && (!mate || b.x1 <= mate.box.x0 || mate.box.x1 <= b.x0);
+  };
 }
 
 // The diagram titles (16-unit bold, anchored at their start); the labels keep clear of them.
@@ -155,6 +176,9 @@ export function fbdLayout(view) {
     reserve.boxes.push(sqBox(sl.origin.x, sl.origin.y, 9));
   }
   const taken = { boxes: [...reserve.boxes], polys, segs: [...arrows, ...reserve.segs] };
+  // the fixed labels: placed once against the reserve, so no state's friction can land on one. A placed label is NOT
+  // added to taken.boxes: the seven fixed labels' first free spots lie far apart (pushing them was an unreachable line,
+  // so the audit had it deleted); test/fbd.test.js "labels clear in every state" fails if two ever meet.
   for (const a of fixed) {
     const p = place(a, a.sub, taken);
     labels.push({ id: a.id, x: p.x, y: p.y, box: p.box, sym: a.sym, sub: a.sub, color: COLOR_OF[a.grad] });
@@ -179,8 +203,18 @@ export function fbdLayout(view) {
   }
   now.boxes.push(...obstacles.map(o => o.box));
   now.segs = arrows;
-  for (const a of arrows.filter(x => x.grad === 'f')) {
-    const sub = a.id.slice(1), p = place(a, sub, now);
+  // f_BA and f_AB as a pair: the first free f_BA spot that leaves f_AB a free spot beside it (placed one at a time, f_BA
+  // can take the only spot that suits f_AB and leave it stacked under f_BA)
+  const fric = arrows.filter(x => x.grad === 'f'), ba = fric.find(x => x.id === 'fBA'), ab = fric.find(x => x.id === 'fAB'), pair = {};
+  if (ba && ab) {
+    for (const s of freeSpots(ba, 'BA', now, suitsFriction('fBA', labels))) {
+      const q = freeSpots(ab, 'AB', { ...now, boxes: [...now.boxes, s.box] }, suitsFriction('fAB', [{ id: 'fBA', box: s.box }]))[0];
+      if (q) { pair.fBA = s; pair.fAB = q; break; }
+    }
+  }
+  for (const a of fric) {
+    const sub = a.id.slice(1), suits = suitsFriction(a.id, labels);
+    const p = pair[a.id] && badness(pair[a.id].box, now, suits) === 0 ? pair[a.id] : place(a, sub, now, suits);
     labels.push({ id: a.id, x: p.x, y: p.y, box: p.box, sym: 'f', sub, color: COLORS.f[1] });
     now.boxes.push(p.box);
     if (g) {
@@ -205,7 +239,7 @@ function dashedArrow(svg, a) {
   el('polygon', { points: `${a.to.x},${a.to.y} ${bx - uy * 5},${by + ux * 5} ${bx + uy * 5},${by - ux * 5}`, fill: COLORS.fBad[1], opacity: 0.85 }, g);
 }
 function mark(svg, o) {
-  const g = el('g', { class: `vb ${o.ok ? 'mark-ok' : 'mark-bad'}`, role: 'img', 'aria-label': o.ok ? 'right' : 'wrong' }, svg);
+  const g = el('g', { class: `vb ${o.ok ? 'mark-ok' : 'mark-bad'}`, role: 'img', 'aria-label': `${FBD_ON[o.id.slice(5)]}: ${o.ok ? 'right' : 'wrong'}` }, svg);
   el('circle', { cx: o.x, cy: o.y, r: 9, fill: o.ok ? '#1e6b2e' : '#b3261e' }, g);
   const d = o.ok ? `M ${o.x - 4.5} ${o.y} L ${o.x - 1} ${o.y + 3.5} L ${o.x + 4.5} ${o.y - 3.5}` : `M ${o.x - 3.5} ${o.y - 3.5} L ${o.x + 3.5} ${o.y + 3.5} M ${o.x + 3.5} ${o.y - 3.5} L ${o.x - 3.5} ${o.y + 3.5}`;
   el('path', { d, fill: 'none', stroke: '#ffffff', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, g);
