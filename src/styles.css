@@ -13,7 +13,7 @@ h2 { margin: 0 0 4px; font-size: 15px; line-height: 1.3; font-weight: 600; }
 
 /* ---- page layout -------------------------------------------------------
    One column, 740 px, flush in its frame (Todd: limit white space): title, the figure (scene and free-body
-   diagrams), the prediction row and hint, the view buttons, then the given values. */
+   diagrams), the prediction row and hint, the view buttons, then the given weight. */
 .page { max-width: 740px; margin: 0 auto; }
 .fig-col { max-width: 740px; margin: 0 auto; }
 #fig { display: block; width: 100%; height: auto; }
@@ -50,9 +50,8 @@ h2 { margin: 0 0 4px; font-size: 15px; line-height: 1.3; font-weight: 600; }
 .vec::after { content: '\2192'; position: absolute; left: 50%; top: -0.72em; transform: translateX(-45%); font-size: .75em; font-style: normal; }
 
 
-/* ---- the given values: one line under the controls ---- */
+/* ---- the given weight: one line under the controls (the rest is on the figure) ---- */
 .given { margin: 2px 0 0; font-size: 14px; line-height: 1.35; color: #374151; }
-.given sub { font-size: 12px; line-height: 0; }
 
 /* ---- the button ------------------------------------------------------- */
 .btn {

@@ -10,7 +10,7 @@ A teaching simulation for a wedge-and-spring friction problem: predict the frict
 - Wedge A sits on floor C, its vertical left face against a spring (k = 800 lb/ft).
 - A's top face is a 5-12-13 slope falling to the right.
 - Block B rests on that face. P pushes at B's top-right corner, pointing left, 30° below the horizontal.
-- μ′s = 0.50 between A and B; μs = 0.20 between A and the floor.
+- μAB = 0.50 between A and B; μAC = 0.20 between A and floor C.
 - Nothing is an input: every value is fixed.
 
 **What the student does**
@@ -25,7 +25,7 @@ Open `dist/wedge_spring.html` in any browser. It is one self-contained file (abo
 
 ## The answer
 
-At impending slip B slides **up** A's face, so f_BA points down the face at its limit μ′s N_BA.
+At impending slip B slides **up** A's face, so f_BA points down the face at its limit μAB N_BA.
 
 | Result | Value |
 |---|---|
@@ -37,21 +37,26 @@ At impending slip B slides **up** A's face, so f_BA points down the face at its 
 | F_s | 1318 lb |
 | x | 1.65 ft |
 
-**Assumption:** A slides left into the spring as it compresses, so floor friction is at its limit, f_AC = μs N_AC, pointing right. This is the textbook's assumption: without it the floor friction is statically indeterminate and x is not fixed. The page does not state it (there is no worked calculation).
+**Assumption:** A slides left into the spring as it compresses, so floor friction is at its limit, f_AC = μAC N_AC, pointing right. This is the textbook's assumption: without it the floor friction is statically indeterminate and x is not fixed. The page does not state it (there is no worked calculation).
 
 ## What the page shows
 
 **The scene**
-- The wall, the spring, A and B, floor C, the 12-5-13 triangle on the face, μ′s above B, μs and C under the floor, and P with its 30° angle.
+- The wall, the spring, A and B, floor C, the 12-5-13 triangle on the face, μAB inside B by the contact face, μAC and C under the floor, and P with its 30° angle.
+- Under the figure, only "Each block weighs 490 lb.": the rest is on the figure.
 - The spring's compression under the floor: "x" before Check, "x = 1.65 ft" after.
-- **Watch from: Ground | Wedge A** switches the motion arrows:
+- **Watch from: Ground | Block B** switches the motion arrows:
   - From the ground, A moves left and B moves left and up.
-  - From wedge A, B slides up A's face and the floor and wall move right. That is the motion f_BA opposes.
-- **▶ Push** plays a short nudge (about 1.9 s) in the chosen frame.
+  - From block B, B is still: A slides down its face under B, and the floor and wall move right and down.
+- **▶ Push** plays a short nudge in the chosen frame (2.3 s):
+  - Out by 0.9 s, held to 1.3 s, back by 1.9 s.
+  - P (with its label and 30° marks) and the motion arrows fade out from 1.0 to 1.3 s. They stay hidden while the blocks go back, then fade in from 1.9 to 2.3 s.
+  - The point: students watch the motion while P pushes, not P while the blocks reset.
 
 **The free-body diagrams:** block B above, wedge A below, each drawn at 0.8 of its scene size.
 - One force scale for every arrow: 0.03 units per lb.
 - On B: P, W_B, N_BA and the f_BA choice. On A: F_s, W_A, N_AB, N_AC, and the f_AB and f_AC choices.
+- Each weight starts at its block's centroid and points down, its label beside it inside the block.
 - After Check: each true friction at scale (never shorter than its choice), a wrong pick dashed beside it, ✓ or ✗ by each label.
 
 **The prediction row:** the graded pill (colour *and* words), Check, Try again, and the hint.
@@ -62,17 +67,17 @@ At impending slip B slides **up** A's face, so f_BA points down the face at its 
 |---|---|
 | **Ring ends** | Pick a friction direction (before Check). Click, Enter or Space. |
 | **Check / Try again** | Grade the three directions / clear them. |
-| **Watch from** | Ground or Wedge A motion arrows and Push frame. Picks stay. |
-| **▶ Push** | The nudge. Under reduced motion it jumps out, holds, and returns. |
+| **Watch from** | Ground or Block B motion arrows and Push frame. Picks stay. |
+| **▶ Push** | The nudge, with P fading out around the return. Under reduced motion it jumps out, holds, and returns (no fade). |
 | **Reset** | Picks cleared, the frame the page loaded with, any push stopped. |
 
 ## URL presets
 
 | Key | Sets | Values |
 |---|---|---|
-| `frame` | watch from | `ground` or `wedge` |
+| `frame` | watch from | `ground` or `block` |
 
-**Example:** `dist/wedge_spring.html?frame=wedge` opens watching from wedge A. Every other key is ignored. Predictions are never part of a link.
+**Example:** `dist/wedge_spring.html?frame=block` opens watching from block B. An old `?frame=wedge` link opens on Ground. Every other key is ignored. Predictions are never part of a link.
 
 ## Embedding
 
@@ -80,7 +85,7 @@ At impending slip B slides **up** A's face, so f_BA points down the face at its 
 <iframe src="https://zimmermant.github.io/wedge-spring/dist/wedge_spring.html" width="100%" height="750" style="border:0; max-width:800px" title="When does B slip?" loading="lazy"></iframe>
 ```
 
-Add `?frame=wedge` to the address to open watching from wedge A.
+Add `?frame=block` to the address to open watching from block B.
 
 Built for an 800 × 750 Canvas iframe and a 1280 × 720 laptop window. The figure and controls fit in the first 650 px. The page has no frame-busting code and GitHub Pages sends no frame-blocking headers; some LMSs restrict what an iframe may load (their setting).
 

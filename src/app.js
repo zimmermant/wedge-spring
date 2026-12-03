@@ -1,6 +1,6 @@
 import { createView, pollAnswer } from './view.js';
 import { pollSender } from './poll.js';
-import { createScene, pushPhase, PUSH_TOTAL_MS } from './scene.js';
+import { createScene, pushPhase, pushFade, PUSH_TOTAL_MS } from './scene.js';
 import { drawFbd } from './fbd.js';
 import { predictView } from './controls.js';
 import { parsePresets } from './presets.js';
@@ -17,8 +17,9 @@ function appStart() {
   const view = createView(parsePresets(search).view);
   const scene = createScene($('fig'), { drawFbd: (svg, v) => drawFbd(svg, v, (key, sign) => view.pick(key, sign)) });
   const ui = { status: $('pred-status'), check: $('check'), retry: $('retry'), hint: $('hint'), push: $('push'), reset: $('reset') };
-  const segs = { ground: $('frame-ground'), wedge: $('frame-wedge') };
+  const segs = { ground: $('frame-ground'), block: $('frame-block') };
   let u = 0;          // the push's phase, 0..1
+  let fade = 1;       // P's opacity during a push (1 = full): a redraw mid-push keeps it
   let run = 0;        // the running push's number; a cancelled push's frames see a newer number and stop
 
   // A redraw replaces every element of the figure: if a friction ring had the keyboard focus, give it to its successor.
@@ -33,7 +34,7 @@ function appStart() {
   }
   function draw() {
     const v = view.get(), had = focusedEnd();
-    scene.render(v, u);
+    scene.render(v, u, fade);
     if (had) { const again = findEnd($('fig'), had); if (again && again.focus) again.focus(); }
     const p = predictView(v);
     if (ui.status.textContent !== p.text) ui.status.textContent = p.text;
@@ -56,6 +57,7 @@ function appStart() {
   function stopPush() {
     run = 0;
     u = 0;
+    fade = 1;
   }
 
   for (const [value, b] of Object.entries(segs)) b.addEventListener('click', () => { stopPush(); view.set({ frame: value }); draw(); });
@@ -76,7 +78,8 @@ function appStart() {
     if (first && first.focus) first.focus();
   });
   ui.reset.addEventListener('click', () => { stopPush(); view.reset(); draw(); });
-  // ▶ Push: one short nudge in the chosen frame, then back. Only with a real animation clock (a browser).
+  // ▶ Push: one short nudge in the chosen frame, then back, P fading out and in around the return. Only with a real
+  // animation clock (a browser).
   let pushes = 0;
   ui.push.addEventListener('click', () => {
     if (typeof requestAnimationFrame !== 'function' || run !== 0) return;
@@ -89,7 +92,8 @@ function appStart() {
       const t = now - t0;
       if (t >= total) { stopPush(); draw(); return; }
       u = reduced ? 1 : pushPhase(t);
-      scene.renderScene(view.get(), u);                // the diagrams stay: a click on a ring mid-push is not lost
+      fade = reduced ? 1 : pushFade(t);                // P gone while the blocks reset (Todd, 2026-12-03)
+      scene.renderScene(view.get(), u, fade);                // the diagrams stay: a click on a ring mid-push is not lost
       requestAnimationFrame(step);
     };
     draw();

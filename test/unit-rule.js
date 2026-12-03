@@ -31,8 +31,8 @@ export const UNIT_AFTER = new RegExp(`^[ \\u00a0]?(?:${UNITS.map(escapeRe).join(
 
 // Returns the numbers in `str` that are not followed by a unit.
 // A dimensionless value (a friction coefficient) has no unit. It is accepted only where the page prints one: right after
-// "μ = ", "μs = " or "μ′s = " (readouts, aria text, notes) or as a parenthesised factor "(0.40)" in a product.
-const DIMLESS_BEFORE = /μ′?s?[ \u00a0]?=[ \u00a0]?$/;   // μ, μs or μ′s (this page's two coefficients)
+// "μ = ", "μAB = " or "μAC = " (readouts, aria text, notes) or as a parenthesised factor "(0.40)" in a product.
+const DIMLESS_BEFORE = /μ(?:AB|AC)?[ \u00a0]?=[ \u00a0]?$/;   // μ, μAB or μAC (this page's two coefficients)
 function dimensionlessOk(str, m) {
   const before = str.slice(0, m.index), after = str.slice(m.index + m[0].length);
   return DIMLESS_BEFORE.test(before) || (before.endsWith('(') && after.startsWith(')'));

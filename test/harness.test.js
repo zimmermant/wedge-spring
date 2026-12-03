@@ -53,7 +53,7 @@ test('harness: the sweep visits 27 pick states x 2 frames, 8 checked x 2, 2 push
 
 test('harness: query probes expect the frame the real preset parser gives', () => {
   const qs = SIM.probes.filter(p => p.query);
-  assert.ok(qs.some(p => p.query === '?frame=wedge'));
+  assert.ok(qs.some(p => p.query === '?frame=block'));
   assert.ok(qs.some(p => p.query === '?theta=25&fbd=point'));
   for (const p of qs) assert.equal(parsePresets(p.query).view.frame || 'ground', p.expect.frame, p.query);
 });

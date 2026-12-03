@@ -38,14 +38,14 @@ test('the prediction row, the frame switch, Push and Reset', () => {
   assert.match(html, /<button type="button" id="check" class="btn primary" disabled>Check<\/button>/);
   assert.match(html, /<button type="button" id="retry" class="btn" hidden>Try again<\/button>/);
   assert.match(html, /<button type="button" id="frame-ground" class="on" aria-pressed="true">Ground<\/button>/);
-  assert.match(html, /<button type="button" id="frame-wedge" class="" aria-pressed="false">Wedge A<\/button>/);
+  assert.match(html, /<button type="button" id="frame-block" class="" aria-pressed="false">Block B<\/button>/);
+  assert.ok(!html.includes('frame-wedge') && !html.includes('Wedge A<'), 'Wedge A is gone');
   assert.match(html, /<button type="button" id="push" class="btn small">▶ Push<\/button>/);
   assert.match(html, /<button type="button" id="reset" class="btn small">Reset<\/button>/);
 });
 
-test('the given line: every value, each number joined to its unit by &nbsp;', () => {
-  const g = html.match(/<p id="given" class="given">([\s\S]*?)<\/p>/)[1];
-  for (const s of ['490&nbsp;lb', '800&nbsp;lb/ft', 'μ′<sub>s</sub> = 0.50', 'μ<sub>s</sub> = 0.20', '5-12-13', '30°']) assert.ok(g.includes(s), s);
+test('the given line is only the weight (Todd, 2026-12-03: the rest is on the figure), 490 joined to lb by &nbsp;', () => {
+  assert.equal(html.match(/<p id="given" class="given">([\s\S]*?)<\/p>/)[1], 'Each block weighs 490&nbsp;lb.');
 });
 
 test('the figure is a labelled group with the 740 x 345 viewBox, empty in the template (a redraw clears it)', () => {
@@ -68,7 +68,7 @@ test('every interactive element visibly responds: buttons, segmented buttons and
 });
 
 test('subscripts keep the 12 px floor', () => {
-  assert.match(css, /\.given sub \{ font-size: 12px;/);
+  assert.ok(!css.includes('.given sub'), 'the given line has no subscripts now: no rule for them');
   assert.match(css, /\.hint sub \{ font-size: 12px;/);
 });
 

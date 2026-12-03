@@ -5,7 +5,7 @@ import { nb } from './nb.js';
 
 // Runs src/app.js against a stub page, as the browser does on load: the module wires everything and draws once.
 // Each call imports a fresh copy (the query string defeats the module cache).
-const IDS = ['fig', 'pred-status', 'check', 'retry', 'hint', 'frame-ground', 'frame-wedge', 'push', 'reset'];
+const IDS = ['fig', 'pred-status', 'check', 'retry', 'hint', 'frame-ground', 'frame-block', 'push', 'reset'];
 let boots = 0;
 async function boot(search = '', clock = null, reduced = false) {
   const els = {};
@@ -37,15 +37,20 @@ test('loads in the default state: titled, drawn, Ground pressed, nothing picked,
   const { els } = await boot('');
   assert.equal(document.title, 'When does B slip?');
   assert.ok(has(els, 'block-A') && has(els, 'force-NAB') && has(els, 'hit'));
-  assert.equal(pressed(els, 'frame-ground'), 'true'); assert.equal(pressed(els, 'frame-wedge'), 'false');
+  assert.equal(pressed(els, 'frame-ground'), 'true'); assert.equal(pressed(els, 'frame-block'), 'false');
   assert.equal(els.check.disabled, true); assert.equal(els.retry.hidden, true);
   assert.equal(els['pred-status'].textContent, 'Click an end of each ? to choose friction’s direction');
   assert.equal(els.hint.innerHTML, '0 of 3 chosen.');
 });
 
-test('?frame=wedge presses Wedge A and draws the wedge frame', async () => {
+test('?frame=block presses Block B and draws B\'s frame', async () => {
+  const { els } = await boot('?frame=block');
+  assert.equal(pressed(els, 'frame-block'), 'true'); assert.ok(has(els, 'motion-floor'));
+});
+
+test('an old ?frame=wedge link opens on Ground (Wedge A is gone)', async () => {
   const { els } = await boot('?frame=wedge');
-  assert.equal(pressed(els, 'frame-wedge'), 'true'); assert.ok(has(els, 'motion-floor'));
+  assert.equal(pressed(els, 'frame-ground'), 'true'); assert.equal(pressed(els, 'frame-block'), 'false'); assert.ok(has(els, 'motion-B'));
 });
 
 test('foreign keys ignored: a link from the other wedge pages loads the default page', async () => {
@@ -78,15 +83,15 @@ test('Try again clears the check and the picks', async () => {
 
 test('the frame buttons switch the view; picks and grading stay', async () => {
   const { els } = await boot('');
-  pickAll(els); els.check.fire('click'); els['frame-wedge'].fire('click');
-  assert.equal(pressed(els, 'frame-wedge'), 'true'); assert.ok(has(els, 'motion-floor') && has(els, 'fric-true'));
+  pickAll(els); els.check.fire('click'); els['frame-block'].fire('click');
+  assert.equal(pressed(els, 'frame-block'), 'true'); assert.ok(has(els, 'motion-floor') && has(els, 'fric-true'));
   els['frame-ground'].fire('click'); assert.ok(has(els, 'motion-A'));
 });
 
 test('Reset returns to the loaded view: the link\'s frame, no picks, not checked', async () => {
-  const { els } = await boot('?frame=wedge');
+  const { els } = await boot('?frame=block');
   els['frame-ground'].fire('click'); pickAll(els); els.check.fire('click'); els.reset.fire('click');
-  assert.equal(pressed(els, 'frame-wedge'), 'true'); assert.ok(has(els, 'hit') && !has(els, 'fric-true'));
+  assert.equal(pressed(els, 'frame-block'), 'true'); assert.ok(has(els, 'hit') && !has(els, 'fric-true'));
   assert.equal(els.retry.hidden, true);
 });
 
@@ -98,9 +103,48 @@ test('push runs on the animation clock: Pushing… while moving, the x dimension
   step(0); step(500);
   assert.deepEqual(xLabel(els), [], 'x hidden while moving');
   els.push.fire('click'); assert.equal(clock.frames.length, 1, 'a second click does not start a second push');
-  step(1950);
+  step(2250); assert.equal(els.push.attrs['aria-disabled'], 'true', 'still Pushing… while P fades back in');
+  step(2350);
   assert.equal(els.push.attrs['aria-disabled'], 'false'); assert.equal(els.push.textContent, '▶ Push'); assert.deepEqual(xLabel(els), ['x']);
   assert.equal(clock.frames.length, 0, 'the push stops');
+});
+
+// P fades (Todd, 2026-12-03): gone before the blocks slide back, back in once they are home.
+const pOpacity = (els) => { const p = walk(els.fig).find(n => cls(n).includes('force-P')); return p.attrs.opacity === undefined ? 1 : Number(p.attrs.opacity); };
+test('push: P fades out at the end of the hold, is hidden while the blocks return, and fades back in once home', async () => {
+  const clock = { t: 0, frames: [] }, { els } = await boot('', clock);
+  const step = (t) => { clock.t = t; const f = clock.frames.splice(0); f.forEach(fn => fn(t)); };
+  els.push.fire('click'); step(0); step(500);
+  assert.equal(pOpacity(els), 1, 'full while pushed out');
+  step(1150); assert.ok(Math.abs(pOpacity(els) - 0.5) < 0.01, `half at 1150: ${pOpacity(els)}`);
+  step(1600); assert.equal(pOpacity(els), 0, 'gone while returning');
+  step(2100); assert.ok(Math.abs(pOpacity(els) - 0.5) < 0.01, 'half way back in');
+  step(2350); assert.equal(pOpacity(els), 1, 'full once done');
+});
+
+test('a ring click mid-fade redraws with the fade (P does not flash back)', async () => {
+  const clock = { t: 0, frames: [] }, { els } = await boot('', clock);
+  const step = (t) => { clock.t = t; const f = clock.frames.splice(0); f.forEach(fn => fn(t)); };
+  els.push.fire('click'); step(0); step(1600);
+  end(els, 'fBA', 1).fire('click');
+  assert.ok(has(els, 'fric-fBA')); assert.equal(pOpacity(els), 0);
+});
+
+test('Reset or a frame switch mid-fade brings P back at once', async () => {
+  for (const id of ['reset', 'frame-block']) {
+    const clock = { t: 0, frames: [] }, { els } = await boot('', clock);
+    const step = (t) => { clock.t = t; const f = clock.frames.splice(0); f.forEach(fn => fn(t)); };
+    els.push.fire('click'); step(0); step(1600);
+    els[id].fire('click');
+    assert.equal(pOpacity(els), 1, id);
+  }
+});
+
+test('reduced motion: P never fades', async () => {
+  const clock = { t: 0, frames: [] }, { els } = await boot('', clock, true);
+  const step = (t) => { clock.t = t; const f = clock.frames.splice(0); f.forEach(fn => fn(t)); };
+  els.push.fire('click'); step(0);
+  for (const t of [600, 1150, 1250]) { step(t); assert.equal(pOpacity(els), 1, `${t}`); }
 });
 
 test('reset during a push stops it at the start; the stale frame does nothing; Push works again', async () => {
@@ -120,7 +164,7 @@ test('a frame switch during a push stops it too', async () => {
   const clock = { t: 0, frames: [] }, { els } = await boot('', clock);
   const step = (t) => { clock.t = t; const f = clock.frames.splice(0); f.forEach(fn => fn(t)); };
   els.push.fire('click'); step(0); step(400);
-  els['frame-wedge'].fire('click');
+  els['frame-block'].fire('click');
   assert.equal(els.push.attrs['aria-disabled'], 'false'); assert.deepEqual(xLabel(els), ['x']);
 });
 
@@ -168,7 +212,7 @@ test('Push stays focusable while moving: aria-disabled, never disabled', async (
   const step = (t) => { clock.t = t; const f = clock.frames.splice(0); f.forEach(fn => fn(t)); };
   els.push.fire('click'); step(0); step(400);
   assert.notEqual(els.push.disabled, true); assert.equal(els.push.attrs['aria-disabled'], 'true');
-  step(1950); assert.notEqual(els.push.disabled, true); assert.equal(els.push.attrs['aria-disabled'], 'false');
+  step(2350); assert.notEqual(els.push.disabled, true); assert.equal(els.push.attrs['aria-disabled'], 'false');
 });
 
 // ---- a click on a ring during a push is not lost -------------------------------------------------------------------

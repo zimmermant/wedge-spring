@@ -57,12 +57,12 @@
     figId: 'fig',
     viewBox: { w: 740, h: 345 },                                   // (drift) the template's <svg viewBox>
     controlsId: 'controls', resetId: 'reset', checkId: 'check', retryId: 'retry', pushId: 'push', statusId: 'pred-status',
-    frames: ['ground', 'wedge'],                                   // (drift) VIEW_PRESETS.frame; buttons #frame-<name>
+    frames: ['ground', 'block'],                                   // (drift) VIEW_PRESETS.frame; buttons #frame-<name>
     viewTruth: { fBA: '1', fAB: '-1', fAC: '1' },                  // (drift) FRICTION_TRUTH: the true end of each slot
     anims: [0.5, 1],                                               // the push phases the sweep checks (mid-way, full)
     animHook: '__wsSetAnim',                                       // (drift) app.js, only with ?harness=1
     probes: [
-      { query: '?frame=wedge', expect: { frame: 'wedge' } },                      // the example link
+      { query: '?frame=block', expect: { frame: 'block' } },                      // the example link
       { query: '?theta=25&fbd=point', expect: { frame: 'ground' } }               // wedge_fbd's keys: ignored here
     ],
     clearSpot: { x: 436, y: 330 },                                 // between the scene and the diagrams, at the bottom

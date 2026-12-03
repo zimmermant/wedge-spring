@@ -1,5 +1,52 @@
 # Lab notebook: When does B slip? (wedge and spring)
 
+## 2026-12-02 — The page answers a Livelier poll on f_BA
+
+**Summary:** Todd will run this page in Livelier, which pushes simulations and polls to students' phones. The direction of friction on block B (f_BA) is now a multiple-choice poll the simulation answers. Built on `main` (9fff5e7) and republished to `zimmermant/wedge-spring`.
+- Design: `docs/superpowers/specs/2026-12-02-livelier-poll-design.md` (local only).
+- Plan: `docs/superpowers/plans/2026-12-02-livelier-poll.md` (local only).
+
+**Protocol:** Livelier's help "A poll the simulation answers" (Todd pasted it), and the phone script in `/Applications/Livelier.app/Contents/Resources/app/widget-page.js` (PHONE_VALUES):
+- `window.Livelier` has `answer(v)`, `state` ('open', 'locked', 'revealed') and `onState(fn)`.
+- `answer(v)` posts `{ns:'html-slides', type:'answer', value}` to the parent.
+- A choice poll takes the choice number, first = 0.
+
+**Decisions (Todd):**
+- **At Check:** f_BA's pick at the student's first complete Check is sent once. Picks before Check are free; Try again plus a second Check send nothing. Rejected: the first ring click (a misclick counts) and every click (students could copy the answer after Check).
+- **Grading at once:** Check grades on the phone as before; nothing waits for the reveal.
+- Choices: 0 = down A's face (the right answer), 1 = up A's face.
+
+**Code:**
+- `src/poll.js` is foam_beam's `pollSender`, copied. It holds the first answer and sends it once while the poll is open; one offered while the poll is closed goes when it opens.
+- `pollAnswer(pred)` is in `src/view.js`.
+- The app.js Check handler makes the sender at the first Check, so Livelier's object is on the page by then.
+- `poll.js` is added to the build's module list before app.js.
+
+**Problem:** the first audit missed 2 mutations.
+1. "A later answer replaces the held one": a real gap. New test: two Checks while the poll is locked send the first answer when it opens.
+2. "Null counts as an answer": equivalent, because holding null leaves `held` null. foam_beam's `value !== null` clause was deleted, and the row now removes the `held === null` guard in `flush`. A new row (dropping the `!ok` guard) gives teeth to the "without Livelier" app test.
+
+**Checks:**
+- Suite: 149 pass.
+- Audit: 154 of 154 caught, 149 of 149 tests reached.
+- Harness: 0 violations at 1280 × 720 and 800 × 750.
+- Browser check, using Livelier's own phone script as the stand-in:
+  - locked: nothing sent;
+  - open: the first Check's answer, once;
+  - Try again plus Check, and reveal: nothing more.
+- Republish:
+  - deletion guard: nothing missing
+  - export suite: 149 pass
+  - rebuilt page byte-identical
+  - scans: clean
+
+**Setup in Livelier (also in the README):**
+1. Insert `dist/wedge_spring.html`.
+2. On the same slide, add a multiple-choice poll: "Down A's face" first, "Up A's face" second.
+3. Turn on "Answered by the simulation on the phones".
+
+**Open:** not yet tried in Livelier itself, or on a real phone.
+
 ## 2026-12-02 — Deferred minors fixed and republished
 
 **Summary:** On Todd's "Fix the deferred minors and republish", the six minors from the final review were fixed test-first on `main` (7815aae), then republished to `zimmermant/wedge-spring` (public commit d666d89) with the kit's guarded republish method. The website card image was refreshed (zimmermant.github.io commit 1c00c3d).

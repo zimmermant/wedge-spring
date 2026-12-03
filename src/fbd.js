@@ -29,18 +29,28 @@ const onA = (x) => ({ x, y: A_Y + (x - A_X) * 5 / 12 });
 const A_BOTTOM = A_Y + 81.6;
 
 const toTip = (p, u, L) => ({ from: { x: p.x - u.x * L, y: p.y - u.y * L }, to: { x: p.x, y: p.y } });
+const fromTail = (p, u, L) => ({ from: { x: p.x, y: p.y }, to: { x: p.x + u.x * L, y: p.y + u.y * L } });
+// A polygon's centroid (shoelace): where a uniform block's weight acts.
+function centroid(poly) {
+  let area = 0, cx = 0, cy = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const [x0, y0] = poly[i], [x1, y1] = poly[(i + 1) % poly.length], c = x0 * y1 - x1 * y0;
+    area += c; cx += (x0 + x1) * c; cy += (y0 + y1) * c;
+  }
+  return { x: cx / (3 * area), y: cy / (3 * area) };
+}
 
-// The non-friction forces (W, as in wedge_fbd, pushes down on each body's top so its label sits outside the body): [{ id, body, from, to, sym, sub, grad }] in viewBox units.
+// The non-friction forces (each W starts at its block's centroid and points down: Todd, 2026-12-03): [{ id, body, from, to, sym, sub, grad }] in viewBox units.
 export function fbdArrows() {
   const r = solve(), c = Math.cos(P_DEG * RAD), s = Math.sin(P_DEG * RAD), down = { x: 0, y: 1 };
   const mk = (id, body, a, sym, sub, grad) => ({ id, body, ...a, sym, sub, grad });
   const B = FBD_BODIES.B;
   return [
     mk('P', 'B', toTip({ x: B[1][0], y: B[1][1] }, { x: -c, y: s }, K * r.P), 'P', '', 'F'),
-    mk('WB', 'B', toTip({ x: 595, y: B_Y }, down, K * 490), 'W', 'B', 'W'),
+    mk('WB', 'B', fromTail(centroid(B), down, K * 490), 'W', 'B', 'W'),
     mk('NBA', 'B', toTip(onB(0.2), N_SVG, K * r.NBA), 'N', 'BA', 'N'),
     mk('Fs', 'A', toTip({ x: A_X, y: 240 }, { x: 1, y: 0 }, K * r.Fs), 'F', 's', 'S'),
-    mk('WA', 'A', toTip(onA(556), down, K * 490), 'W', 'A', 'W'),
+    mk('WA', 'A', fromTail(centroid(FBD_BODIES.A), down, K * 490), 'W', 'A', 'W'),
     mk('NAB', 'A', toTip(onA(670), { x: -N_SVG.x, y: -N_SVG.y }, K * r.NAB), 'N', 'AB', 'N'),
     mk('NAC', 'A', toTip({ x: 660, y: A_BOTTOM }, { x: 0, y: -1 }, K * r.NAC), 'N', 'AC', 'N')
   ];
@@ -104,14 +114,12 @@ function spotsFor(a) {
     out.push({ x: cx + dx, y: r.y0 - 15 - d }, { x: cx + dx, y: r.y1 + 16 + d });
   }
   for (const d of [0, 10, 20]) out.push({ x: r.x0 - 20 - d, y: cy }, { x: r.x1 + 20 + d, y: cy });
-  // and beside its corners (a friction label tucked between its arrow and a ring)
-  for (const d of [0, 10]) for (const y of [r.y0, r.y1]) out.push({ x: r.x1 + 20 + d, y }, { x: r.x0 - 20 - d, y });
   return out;
 }
 
 // How bad a label box is among what is taken: 10 outside the area, 1 per thing it touches, 0.5 if it does not suit.
 const badness = (box, taken, suits) => (inArea(box) ? 0 : 10) + (suits(box) ? 0 : 0.5) + taken.boxes.filter(b => overlap(box, b)).length
-  + taken.polys.filter(p => hitsPoly(box, p)).length + taken.segs.filter(s => hitsSeg(box, s)).length;
+  + taken.segs.filter(s => hitsSeg(box, s)).length;
 const spotBoxes = (a, sub) => spotsFor(a).map(c => { const x = Number(c.x.toFixed(2)), y = Number((c.y + 7.5).toFixed(2)); return { x, y, box: labelBox(x, y, sub) }; });
 // Places one label among what is taken. -> { x, y, box }, the first free spot that also suits(box) (or the least bad,
 // which the tests catch).
@@ -124,8 +132,6 @@ function place(a, sub, taken, suits = () => true) {
   }
   return best;
 }
-// Every free spot that suits, in place()'s order.
-const freeSpots = (a, sub, taken, suits) => spotBoxes(a, sub).filter(s => badness(s.box, taken, suits) === 0);
 function placeMark(near, taken) {
   const cy = (near.y0 + near.y1) / 2 + 3, out = [[near.x1 + 13, cy], [near.x0 - 13, cy], [(near.x0 + near.x1) / 2, near.y0 - 12], [(near.x0 + near.x1) / 2, near.y1 + 12]];
   for (const [x, y] of out) {
@@ -150,8 +156,8 @@ function suitsFriction(key, labels) {
   };
 }
 
-// The diagram titles (16-unit bold, anchored at their start); the labels keep clear of them.
-const FBD_TITLES = [{ text: 'block B', x: 446, y: 22 }, { text: 'wedge A', x: 446, y: 190 }];
+// The diagram titles (16-unit bold, anchored at their start). No label comes near them (test/fbd.test.js checks).
+export const FBD_TITLES = [{ text: 'block B', x: 446, y: 22 }, { text: 'wedge A', x: 446, y: 190 }];
 
 const slotEnd = (sl, sign, L) => ({ x: sl.origin.x + sl.axis.x * sign * L, y: sl.origin.y + sl.axis.y * sign * L });
 const trueLen = (sl) => Math.max(K * sl.mag, sl.reach);
@@ -165,8 +171,7 @@ export function fbdLayout(view) {
   const arrows = fixed.map(a => ({ id: a.id, from: a.from, to: a.to, grad: a.grad, cls: `force-${a.id}` }));
   const obstacles = [], labels = [];
   // the reserve: both rings, the ?, and both possible friction arrows of every slot
-  const titles = FBD_TITLES.map(T => ({ x0: T.x, x1: T.x + 9.5 * T.text.length, y0: T.y - 14, y1: T.y + 5 }));
-  const reserve = { boxes: [...titles], segs: [] };
+  const reserve = { boxes: [], segs: [] };
   for (const sl of slots) {
     for (const sg of [1, -1]) {
       const e = slotEnd(sl, sg, sl.reach);
@@ -175,17 +180,17 @@ export function fbdLayout(view) {
     }
     reserve.boxes.push(sqBox(sl.origin.x, sl.origin.y, 9));
   }
-  const taken = { boxes: [...reserve.boxes], polys, segs: [...arrows, ...reserve.segs] };
+  const taken = { boxes: [...reserve.boxes], segs: [...arrows, ...reserve.segs] };
   // the fixed labels: placed once against the reserve, so no state's friction can land on one. A placed label is NOT
   // added to taken.boxes: the seven fixed labels' first free spots lie far apart (pushing them was an unreachable line,
   // so the audit had it deleted); test/fbd.test.js "labels clear in every state" fails if two ever meet.
   for (const a of fixed) {
-    const p = place(a, a.sub, taken);
+    const p = place(a, a.sub, taken);        // a weight's lands inside its block, beside the arrow from its centre
     labels.push({ id: a.id, x: p.x, y: p.y, box: p.box, sym: a.sym, sub: a.sub, color: COLOR_OF[a.grad] });
   }
   // this state's friction: rings and ? before Check, the picks; after Check the truth, wrong picks, marks
   const g = view.checked ? grade(view.pred) : null;
-  const now = { boxes: [...titles, ...labels.map(l => l.box)], polys, segs: [...arrows] };
+  const now = { boxes: labels.map(l => l.box), polys, segs: [...arrows] };
   for (const sl of slots) {
     const pick = view.pred[sl.key];
     if (!view.checked) {
@@ -203,18 +208,9 @@ export function fbdLayout(view) {
   }
   now.boxes.push(...obstacles.map(o => o.box));
   now.segs = arrows;
-  // f_BA and f_AB as a pair: the first free f_BA spot that leaves f_AB a free spot beside it (placed one at a time, f_BA
-  // can take the only spot that suits f_AB and leave it stacked under f_BA)
-  const fric = arrows.filter(x => x.grad === 'f'), ba = fric.find(x => x.id === 'fBA'), ab = fric.find(x => x.id === 'fAB'), pair = {};
-  if (ba && ab) {
-    for (const s of freeSpots(ba, 'BA', now, suitsFriction('fBA', labels))) {
-      const q = freeSpots(ab, 'AB', { ...now, boxes: [...now.boxes, s.box] }, suitsFriction('fAB', [{ id: 'fBA', box: s.box }]))[0];
-      if (q) { pair.fBA = s; pair.fAB = q; break; }
-    }
-  }
-  for (const a of fric) {
+  for (const a of arrows.filter(x => x.grad === 'f')) {
     const sub = a.id.slice(1), suits = suitsFriction(a.id, labels);
-    const p = pair[a.id] && badness(pair[a.id].box, now, suits) === 0 ? pair[a.id] : place(a, sub, now, suits);
+    const p = place(a, sub, now, suits);
     labels.push({ id: a.id, x: p.x, y: p.y, box: p.box, sym: 'f', sub, color: COLORS.f[1] });
     now.boxes.push(p.box);
     if (g) {

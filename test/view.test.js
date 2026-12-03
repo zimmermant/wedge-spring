@@ -34,13 +34,13 @@ test('pick refused after check', () => {
 });
 
 test('retry clears picks and check, keeps the frame', () => {
-  const v = createView({ frame: 'wedge' }); pickAll(v, ALL_RIGHT); v.check(); v.retry();
-  assert.deepEqual(v.get(), { frame: 'wedge', pred: { fBA: 0, fAB: 0, fAC: 0 }, checked: false });
+  const v = createView({ frame: 'block' }); pickAll(v, ALL_RIGHT); v.check(); v.retry();
+  assert.deepEqual(v.get(), { frame: 'block', pred: { fBA: 0, fAB: 0, fAC: 0 }, checked: false });
 });
 
 test('reset returns to the loaded frame, no picks, not checked', () => {
-  const v = createView({ frame: 'wedge' }); v.set({ frame: 'ground' }); pickAll(v, ALL_RIGHT); v.check(); v.reset();
-  assert.deepEqual(v.get(), { frame: 'wedge', pred: { fBA: 0, fAB: 0, fAC: 0 }, checked: false });
+  const v = createView({ frame: 'block' }); v.set({ frame: 'ground' }); pickAll(v, ALL_RIGHT); v.check(); v.reset();
+  assert.deepEqual(v.get(), { frame: 'block', pred: { fBA: 0, fAB: 0, fAC: 0 }, checked: false });
 });
 
 test('subscribers get copies, and only on a change', () => {
@@ -59,6 +59,6 @@ test('get returns a copy', () => {
 
 test('unsubscribe stops updates', () => {
   const v = createView(); let n = 0; const off = v.subscribe(() => n++);
-  off(); v.set({ frame: 'wedge' });
+  off(); v.set({ frame: 'block' });
   assert.equal(n, 0);
 });

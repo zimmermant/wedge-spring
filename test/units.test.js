@@ -71,8 +71,8 @@ test('the rule: a unit after a no-break space passes; a bare number and a plain 
   assert.deepEqual(bareNumbers(nb('P = 1976~lb')), []);
   assert.deepEqual(bareNumbers(nb('x = 1.65~ft')), []);
   assert.deepEqual(bareNumbers(nb('k = 800~lb/ft')), []);
-  assert.deepEqual(bareNumbers('μ′s = 0.50'), []);
-  assert.deepEqual(bareNumbers('μs = 0.20'), []);
+  assert.deepEqual(bareNumbers('μAB = 0.50'), []);
+  assert.deepEqual(bareNumbers('μAC = 0.20'), []);
   assert.deepEqual(bareNumbers('μ = 0.20'), []);
   assert.equal(bareNumbers('P = 1976').length, 1);
   assert.equal(bareNumbers('s = 0.50').length, 1, 'a coefficient needs its μ');

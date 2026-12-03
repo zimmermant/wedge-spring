@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { stubElement, installSvgDocument } from './stub-dom.js';
-import { drawFbd, fbdArrows, frictionSlots, fbdLayout, FBD_BODIES, K } from '../src/fbd.js';
+import { drawFbd, fbdArrows, frictionSlots, fbdLayout, FBD_BODIES, FBD_TITLES, K } from '../src/fbd.js';
 import { solve, FRICTION_TRUTH } from '../src/physics.js';
 import { VIEW_DEFAULTS, grade } from '../src/view.js';
 
@@ -44,6 +44,25 @@ test('directions: N_BA along A\'s outward normal, N_AB opposite, F_s +x, N_AC up
   near(u('P').x, -Math.cos(Math.PI / 6), 'P x'); near(u('P').y, 0.5, 'P y');
 });
 
+// The polygon's centroid (shoelace): the centre of a uniform block.
+function centroid(poly) {
+  let A = 0, cx = 0, cy = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const [x0, y0] = poly[i], [x1, y1] = poly[(i + 1) % poly.length], c = x0 * y1 - x1 * y0;
+    A += c; cx += (x0 + x1) * c; cy += (y0 + y1) * c;
+  }
+  return { x: cx / (3 * A), y: cy / (3 * A) };
+}
+
+// Todd, 2026-12-03: each weight starts at its block's centre and points down (and so stays inside the block).
+test('W_B and W_A start at their blocks\' centroids and point down, inside the block', () => {
+  for (const [id, body] of [['WB', 'B'], ['WA', 'A']]) {
+    const a = arrow(id), c = centroid(FBD_BODIES[body]);
+    near(a.from.x, c.x, `${id} tail x`, 0.01); near(a.from.y, c.y, `${id} tail y`, 0.01);
+    assert.ok(edgeDist(a.to, FBD_BODIES[body]) > 3, `${id}: the tip stays inside the block`);
+  }
+});
+
 // distance from a point to a polygon's nearest edge
 function edgeDist(p, poly) {
   let best = Infinity;
@@ -56,7 +75,7 @@ function edgeDist(p, poly) {
 }
 
 test('contact forces end on their surfaces and push on their bodies; P\'s tip is B\'s top-right corner', () => {
-  for (const [id, body] of [['NBA', 'B'], ['NAB', 'A'], ['NAC', 'A'], ['Fs', 'A'], ['P', 'B'], ['WB', 'B'], ['WA', 'A']]) near(edgeDist(arrow(id).to, FBD_BODIES[body]), 0, id, 0.01);
+  for (const [id, body] of [['NBA', 'B'], ['NAB', 'A'], ['NAC', 'A'], ['Fs', 'A'], ['P', 'B']]) near(edgeDist(arrow(id).to, FBD_BODIES[body]), 0, id, 0.01);
   near(arrow('P').to.x, FBD_BODIES.B[1][0], 'P tip x'); near(arrow('P').to.y, FBD_BODIES.B[1][1], 'P tip y');
 });
 
@@ -160,6 +179,14 @@ function boxHitsSeg(b, s, pad = 4) {
   return false;
 }
 
+function inPolyT(x, y, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
 test('labels clear in every state: no label touches another label, a body, a ring, a ? bubble, a mark or any arrow', () => {
   for (const st of STATES) {
     const L = fbdLayout({ ...VIEW_DEFAULTS, ...st });
@@ -167,7 +194,9 @@ test('labels clear in every state: no label touches another label, a body, a rin
     for (let i = 0; i < L.labels.length; i++) {
       const a = L.labels[i].box;
       for (let j = i + 1; j < L.labels.length; j++) assert.ok(!overlap(a, L.labels[j].box), `${L.labels[i].id} and ${L.labels[j].id} ${tag}`);
-      for (const body of ['A', 'B']) assert.ok(!boxHitsPoly(a, FBD_BODIES[body]), `${L.labels[i].id} on body ${body} ${tag}`);
+      const ownW = { WB: 'B', WA: 'A' }[L.labels[i].id];        // a weight's label sits inside its own block, beside its arrow
+      for (const body of ['A', 'B']) if (body !== ownW) assert.ok(!boxHitsPoly(a, FBD_BODIES[body]), `${L.labels[i].id} on body ${body} ${tag}`);
+      if (ownW) for (const [x, y] of [[a.x0, a.y0], [a.x1, a.y0], [a.x0, a.y1], [a.x1, a.y1]]) assert.ok(inPolyT(x, y, FBD_BODIES[ownW]), `${L.labels[i].id} pokes out of ${ownW} ${tag}`);
       for (const r of L.obstacles) assert.ok(!overlap(a, r.box), `${L.labels[i].id} on ${r.id} ${tag}`);
       for (const s of L.arrows) assert.ok(!boxHitsSeg(a, s), `${L.labels[i].id} on arrow ${s.id} ${tag}`);
     }
@@ -216,7 +245,8 @@ test('each ✓/✗ mark reads as its own label\'s: at most half as far from it a
 });
 
 test('labels clear of the titles "block B" and "wedge A" in every state', () => {
-  const titles = [['block B', 446, 22], ['wedge A', 446, 190]].map(([t, x, y]) => ({ t, b: { x0: x, x1: x + 9.5 * t.length, y0: y - 14, y1: y + 5 } }));
+  const titles = FBD_TITLES.map(({ text: t, x, y }) => ({ t, b: { x0: x, x1: x + 9.5 * t.length, y0: y - 14, y1: y + 5 } }));
+  assert.deepEqual(FBD_TITLES.map(T => T.text), ['block B', 'wedge A']);
   for (const st of STATES) for (const l of fbdLayout({ ...VIEW_DEFAULTS, ...st }).labels) {
     for (const T of titles) assert.ok(!overlap(l.box, T.b), `${l.id} on title ${T.t} ${JSON.stringify(st)}`);
   }
